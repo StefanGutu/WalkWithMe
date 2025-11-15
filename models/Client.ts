@@ -10,7 +10,7 @@ export interface Client {
   clientId: string;              // UID Firebase Auth
   name: string;                  // Numele utilizatorului
   accumulatedScore: number;      // Scorul acumulat
-  mapGridIds: number[];          // Listă de ID-uri pentru grid-ul hartă
+  mapGridIds: string[];          // Listă de ID-uri pentru grid-ul hartă
   imageQuestSolvedIds: number[]; // Listă de ID-uri pentru quest-uri rezolvate
   createdAt: Timestamp;          // Timestamp creare cont
   lastLoginAt?: Timestamp;       // Timestamp ultima autentificare (opțional)
