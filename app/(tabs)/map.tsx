@@ -1,10 +1,6 @@
 import type { LatLng } from "@/domain/geo/grid";
 import { latLngToCell } from "@/domain/geo/grid";
-import {
-  createInitialTrackingState,
-  handleLocationUpdate,
-  type TrackingState,
-} from "@/domain/tracking/tracker";
+import { useTracking } from "@/utils/tracking/TrackingContext";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
@@ -28,15 +24,8 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   });
 
-  // Starea de tracking (distanță, puncte, celule vizitate)
-  const [trackingState, setTrackingState] = useState<TrackingState>(
-    () => createInitialTrackingState()
-  );
-
-  // Puncte reprezentative pentru celulele vizitate (pt. hartă)
-  const [visitedCellsLocations, setVisitedCellsLocations] = useState<LatLng[]>(
-    []
-  );
+  // 🔹 Tracking global din Context (logica e mutată acolo)
+  const { visitedCellsLocations, onLocationUpdate } = useTracking();
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -71,8 +60,8 @@ export default function MapScreen() {
       subscription = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.High,
-          timeInterval: 3000,   // la ~3 secunde
-          distanceInterval: 5,  // sau dacă s-a mișcat > 5m
+          timeInterval: 3000, // la ~3 secunde
+          distanceInterval: 5, // sau dacă s-a mișcat > 5m
         },
         (loc) => {
           const newLoc: LatLng = {
@@ -80,17 +69,8 @@ export default function MapScreen() {
             lng: loc.coords.longitude,
           };
 
-          setTrackingState((prevState) => {
-            const result = handleLocationUpdate(prevState, newLoc);
-
-            // Dacă a intrat într-o celulă nouă, adăugăm un cerc la poziția utilizatorului
-            if (result.newCellVisited) {
-              setVisitedCellsLocations((prev) => [...prev, newLoc]);
-            }
-
-            console.log("Total points:", result.state.points);
-            return result.state;
-          });
+          // Trimitem locația nouă către context (scor + celule + buffer)
+          onLocationUpdate(newLoc);
         }
       );
     })();
@@ -101,9 +81,9 @@ export default function MapScreen() {
         subscription.remove();
       }
     };
-  }, []);
+  }, [onLocationUpdate]);
 
-  // Custom map style - hides POIs, businesses, labels, etc.
+  // Custom map style
   const customMapStyle = [
     {
       featureType: "poi",
@@ -139,7 +119,7 @@ export default function MapScreen() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -171,42 +151,21 @@ export default function MapScreen() {
 
     console.log("Clicked cell:", cellId);
 
-    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
-
-    // // 1) actualizăm trackingState (pentru logică)
-    // setTrackingState((prev) => {
-    //   const newState: TrackingState = {
-    //     ...prev,
-    //     visitedCells: new Set(prev.visitedCells),
-    //   };
-    //   newState.visitedCells.add(cellId);
-    //   return newState;
-    // });
-
-    // // 2) punem cerc exact la locul apăsat (debug frumos)
-    // setVisitedCellsLocations((prev) => [...prev, loc]);
-
-    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
+    // DOAR debug acum, nu modificăm tracking-ul aici
   };
 
   const handleProfilePress = () => {
-    // console.log("Profile button pressed");
     try {
       router.push("/profile");
-      // console.log("Navigation to profile triggered");
     } catch (error) {
-      // console.error("Error navigating to profile:", error);
       Alert.alert("Navigation Error", "Could not navigate to profile");
     }
   };
 
   const handleLeaderboardPress = () => {
-    // console.log("Leaderboard button pressed");
     try {
       router.push("/leaderboard");
-      // console.log("Navigation to leaderboard triggered");
     } catch (error) {
-      // console.error("Error navigating to leaderboard:", error);
       Alert.alert("Navigation Error", "Could not navigate to leaderboard");
     }
   };
@@ -226,7 +185,6 @@ export default function MapScreen() {
         showsIndoors={false}
         toolbarEnabled={false}
         onPress={handleMapPress}
-        pointerEvents="auto"
       >
         {visitedCellsLocations.map((loc, index) => (
           <Circle
@@ -235,7 +193,7 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={35}
+            radius={80} // temporar exagerat 
             strokeWidth={0}
             fillColor="rgba(0, 255, 0, 0.45)"
           />
