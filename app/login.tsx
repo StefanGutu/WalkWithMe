@@ -1,23 +1,33 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
-import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { FormInput } from '@/components/auth/FormInput';
-import { Button } from '@/components/auth/Button';
-import { validateEmail } from '@/utils/validation';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-import { useAuth } from '@/utils/firebase/AuthContext';
+import { Button } from "@/components/auth/Button";
+import { FormInput } from "@/components/auth/FormInput";
+import { Colors } from "@/constants/theme";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { useAuth } from "@/utils/firebase/AuthContext";
+import { validateEmail } from "@/utils/validation";
+import { useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 export default function LoginScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const colors = Colors[colorScheme ?? "light"];
   const { signIn } = useAuth();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
+    {}
+  );
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
@@ -35,7 +45,7 @@ export default function LoginScreen() {
     }
 
     if (!password) {
-      setErrors({ password: 'Password is required' });
+      setErrors({ password: "Password is required" });
       return;
     }
 
@@ -49,12 +59,14 @@ export default function LoginScreen() {
         setErrors({ password: error.message });
       } else {
         // Autentificare reușită - navigăm la map
-        console.log('Login successful');
-        router.replace('/(tabs)/map');
+        console.log("Login successful");
+        router.replace("/(tabs)/map");
       }
     } catch (error) {
-      console.error('Login failed:', error);
-      setErrors({ password: 'An unexpected error occurred. Please try again.' });
+      console.error("Login failed:", error);
+      setErrors({
+        password: "An unexpected error occurred. Please try again.",
+      });
     } finally {
       setLoading(false);
     }
@@ -63,16 +75,18 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text }]}>Welcome Back</Text>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Welcome Back
+          </Text>
           <Text style={[styles.subtitle, { color: colors.icon }]}>
             Sign in to continue
           </Text>
@@ -117,17 +131,23 @@ export default function LoginScreen() {
           />
 
           <View style={styles.divider}>
-            <View style={[styles.dividerLine, { backgroundColor: colors.icon }]} />
+            <View
+              style={[styles.dividerLine, { backgroundColor: colors.icon }]}
+            />
             <Text style={[styles.dividerText, { color: colors.icon }]}>or</Text>
-            <View style={[styles.dividerLine, { backgroundColor: colors.icon }]} />
+            <View
+              style={[styles.dividerLine, { backgroundColor: colors.icon }]}
+            />
           </View>
 
           <View style={styles.signupContainer}>
             <Text style={[styles.signupText, { color: colors.icon }]}>
-              Don't have an account?{' '}
+              Don't have an account?{" "}
             </Text>
-            <TouchableOpacity onPress={() => router.push('/signup')}>
-              <Text style={[styles.signupLink, { color: colors.tint }]}>Sign Up</Text>
+            <TouchableOpacity onPress={() => router.push("/signup")}>
+              <Text style={[styles.signupLink, { color: colors.tint }]}>
+                Sign Up
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -142,40 +162,45 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
     padding: 24,
   },
   header: {
     marginBottom: 40,
-    alignItems: 'center',
+    alignItems: "center",
+  },
+  logo: {
+    width: 200,
+    height: 80,
+    marginBottom: 24,
   },
   title: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
   },
   form: {
-    width: '100%',
+    width: "100%",
     maxWidth: 400,
-    alignSelf: 'center',
+    alignSelf: "center",
   },
   forgotPassword: {
-    alignSelf: 'flex-end',
+    alignSelf: "flex-end",
     marginBottom: 24,
   },
   forgotPasswordText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   loginButton: {
     marginTop: 8,
   },
   divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginVertical: 24,
   },
   dividerLine: {
@@ -187,15 +212,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   signupContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
   },
   signupText: {
     fontSize: 14,
   },
   signupLink: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
   },
 });

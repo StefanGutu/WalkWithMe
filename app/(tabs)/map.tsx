@@ -139,7 +139,7 @@ export default function MapScreen() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -190,11 +190,11 @@ export default function MapScreen() {
   };
 
   const handleProfilePress = () => {
-    router.push("/profile" as any);
+    router.push("/profile");
   };
 
   const handleLeaderboardPress = () => {
-    router.push("/leaderboard" as any);
+    router.push("/leaderboard");
   };
 
   return (
