@@ -6,6 +6,7 @@ import {
   type TrackingState,
 } from "@/domain/tracking/tracker";
 import type { ImageQuest } from "@/models/ImageQuest";
+import { useAuth } from "@/utils/firebase/AuthContext";
 import { getQuestsWithStatus, submitQuestImage } from "@/utils/firebase/imageQuest";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
@@ -25,6 +26,9 @@ import {
 import MapView, { Circle, Marker } from "react-native-maps";
 
 export default function MapScreen() {
+  // Obține utilizatorul autentificat din AuthContext
+  const { user } = useAuth();
+
   // Initial coordinates for Timișoara city center
   const [region, setRegion] = useState({
     latitude: 45.7537,
@@ -55,9 +59,6 @@ export default function MapScreen() {
   const [quests, setQuests] = useState<Array<ImageQuest & { isSolved: boolean }>>([]);
   const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
   const [showQuestDialog, setShowQuestDialog] = useState(false);
-  
-  // TODO: Înlocuiește cu ID-ul real al clientului din AuthContext
-  const CLIENT_ID = "demo_client_123";
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -134,8 +135,10 @@ export default function MapScreen() {
   // Încarcă quest-urile cu statusul lor
   useEffect(() => {
     const loadQuests = async () => {
+      if (!user) return; // Nu încărcăm quest-uri dacă utilizatorul nu e autentificat
+      
       try {
-        const questsWithStatus = await getQuestsWithStatus(CLIENT_ID);
+        const questsWithStatus = await getQuestsWithStatus(user.uid);
         setQuests(questsWithStatus);
       } catch (error) {
         console.error("Eroare la încărcarea quest-urilor:", error);
@@ -143,7 +146,7 @@ export default function MapScreen() {
     };
 
     loadQuests();
-  }, []);
+  }, [user]);
 
   // Custom map style - hides POIs, businesses, labels, etc.
   const customMapStyle = [
@@ -169,6 +172,16 @@ export default function MapScreen() {
 
   const handleCameraPress = async () => {
     try {
+      // Verifică dacă utilizatorul este autentificat
+      if (!user) {
+        Alert.alert(
+          "Autentificare necesară",
+          "Trebuie să fii autentificat pentru a completa quest-uri.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+
       // Verifică dacă locația utilizatorului este disponibilă
       if (!currentLocation) {
         Alert.alert(
@@ -209,7 +222,7 @@ export default function MapScreen() {
           const submissionResult = await submitQuestImage(
             photo.uri,
             currentLocation,
-            CLIENT_ID
+            user.uid
           );
 
           setIsProcessingImage(false);
@@ -217,7 +230,7 @@ export default function MapScreen() {
           if (submissionResult.success && submissionResult.quest) {
             // Succes! Quest completat
             // Reîncarcă quest-urile pentru a actualiza statusul
-            const updatedQuests = await getQuestsWithStatus(CLIENT_ID);
+            const updatedQuests = await getQuestsWithStatus(user.uid);
             setQuests(updatedQuests);
 
             setResultMessage(
