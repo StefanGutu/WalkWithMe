@@ -2,20 +2,20 @@ import type { LatLng } from "@/domain/geo/grid";
 import { cellCenter } from "@/domain/geo/grid";
 import { syncBatchToFirebase } from "@/domain/tracking/sync";
 import {
-    createInitialTrackingState,
-    handleLocationUpdate,
-    type TrackingState,
+  createInitialTrackingState,
+  handleLocationUpdate,
+  type TrackingState,
 } from "@/domain/tracking/tracker";
 import { useAuth } from "@/utils/firebase/AuthContext";
 import { db } from "@/utils/firebase/config";
 import { doc, getDoc } from "firebase/firestore";
 import React, {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useRef,
-    useState,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
 } from "react";
 import { AppState, AppStateStatus } from "react-native";
 
@@ -41,22 +41,23 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
 
   const { user } = useAuth();
   const clientIdRef = useRef<string | undefined>(undefined);
-  const loadedOnceRef = useRef(false);
+
+  // reținem pt ce user am încărcat ultima dată
+  const lastLoadedUserIdRef = useRef<string | null>(null);
+
+  const pendingCellsRef = useRef<string[]>([]);
+  const pendingPointsRef = useRef<number>(0);
+  const appState = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
-    clientIdRef.current = user?.uid;
+    clientIdRef.current = user?.uid ?? undefined;
   }, [user]);
 
-  // Când user-ul se loghează, încărcăm progresul din Firestore (o singură dată)
+  // 🔹 reset + load când se schimbă user-ul
   useEffect(() => {
-    const loadFromBackend = async () => {
-      if (!user?.uid || loadedOnceRef.current) {
-        return;
-      }
-      loadedOnceRef.current = true;
-
+    const loadFromBackend = async (uid: string) => {
       try {
-        const clientRef = doc(db, "clients", user.uid);
+        const clientRef = doc(db, "clients", uid);
         const snap = await getDoc(clientRef);
 
         if (!snap.exists()) {
@@ -80,7 +81,6 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
           accumulatedScore
         );
 
-        // 1) Actualizăm trackingState: puncte + celulele vizitate (merge, nu overwrite)
         setTrackingState((prev) => {
           const mergedVisited = new Set<string>(prev.visitedCells);
           for (const id of mapGridIds) {
@@ -88,38 +88,48 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
           }
 
           return {
-            ...prev,
-            points: Math.max(prev.points, accumulatedScore),
+            ...createInitialTrackingState(), // pornim curat
+            points: accumulatedScore,
             visitedCells: mergedVisited,
           };
         });
 
-        // 2) Cercuri pe hartă – adăugăm doar ce nu avem deja
-        setVisitedCellsLocations((prev) => {
-          const existingCenters = new Set(
-            prev.map((p) => `${p.lat}_${p.lng}`)
+        setVisitedCellsLocations(() => {
+          const centers: LatLng[] = mapGridIds.map((cellId) =>
+            cellCenter(cellId)
           );
-
-          const centersFromDb: LatLng[] = mapGridIds
-            .map((cellId) => cellCenter(cellId))
-            .filter(
-              (center) =>
-                !existingCenters.has(`${center.lat}_${center.lng}`)
-            );
-
-          return [...prev, ...centersFromDb];
+          return centers;
         });
       } catch (err) {
         console.error("[TRACKING] Eroare la loadFromBackend:", err);
       }
     };
 
-    loadFromBackend();
-  }, [user]);
+    // user delogat -> reset complet
+    if (!user?.uid) {
+      console.log("[TRACKING] User logged out, resetăm state-ul de tracking.");
+      lastLoadedUserIdRef.current = null;
+      pendingCellsRef.current = [];
+      pendingPointsRef.current = 0;
+      setTrackingState(createInitialTrackingState());
+      setVisitedCellsLocations([]);
+      return;
+    }
 
-  const pendingCellsRef = useRef<string[]>([]);
-  const pendingPointsRef = useRef<number>(0);
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+    // user nou sau alt uid decât înainte
+    if (lastLoadedUserIdRef.current !== user.uid) {
+      console.log("[TRACKING] User schimbat, încărcăm progresul din backend.");
+      lastLoadedUserIdRef.current = user.uid;
+
+      // resetăm local înainte să încărcăm din backend
+      pendingCellsRef.current = [];
+      pendingPointsRef.current = 0;
+      setTrackingState(createInitialTrackingState());
+      setVisitedCellsLocations([]);
+
+      loadFromBackend(user.uid);
+    }
+  }, [user]);
 
   const flushBuffer = useCallback(() => {
     if (
@@ -135,10 +145,9 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const cellsToSync = [...new Set(pendingCellsRef.current)]; // celule unice
+    const cellsToSync = [...new Set(pendingCellsRef.current)];
     const pointsToSync = pendingPointsRef.current;
 
-    // resetăm bufferul înainte de request
     pendingCellsRef.current = [];
     pendingPointsRef.current = 0;
 
@@ -174,12 +183,10 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
     };
   }, [flushBuffer]);
 
-  // primește locații noi din MapScreen
   const onLocationUpdate = useCallback((newLoc: LatLng) => {
     setTrackingState((prevState) => {
       const result = handleLocationUpdate(prevState, newLoc);
 
-      // 1) UI – cerc nou doar dacă e celulă nouă (centrul celulei)
       if (result.newCellVisited) {
         const center = cellCenter(result.lastCellId);
 
@@ -190,7 +197,6 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
           return prev;
         });
 
-        // 2) BUFFER – adăugăm celula în buffer doar dacă nu e deja
         if (!pendingCellsRef.current.includes(result.lastCellId)) {
           pendingCellsRef.current.push(result.lastCellId);
         }
@@ -198,7 +204,6 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
 
       pendingPointsRef.current += result.gainedPoints;
 
-      // Flush automat dacă avem 10+ celule în buffer
       if (pendingCellsRef.current.length >= 10) {
         const clientId = clientIdRef.current;
         if (clientId) {
@@ -224,17 +229,15 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-    // =========================== UNCOMMENT FOR DEBUGGING ===========================
-    //   console.log("Total points:", result.state.points);
-    //   console.log(
-    //     "Buffer acum:",
-    //     pendingCellsRef.current.length,
-    //     "celule,",
-    //     pendingPointsRef.current,
-    //     "puncte"
-    //   );
-    // =========================== UNCOMMENT FOR DEBUGGING ===========================
-    
+      console.log("Total points (local):", result.state.points);
+      console.log(
+        "Buffer acum:",
+        pendingCellsRef.current.length,
+        "celule,",
+        pendingPointsRef.current,
+        "puncte"
+      );
+
       return result.state;
     });
   }, []);
