@@ -40,8 +40,8 @@ export default function LoginScreen() {
       // TODO: Replace with actual authentication logic
       await new Promise(resolve => setTimeout(resolve, 1500));
       console.log('Login successful:', { email, password });
-      // Navigate to main app after successful login
-      // router.replace('/(tabs)');
+      // Navigate to map screen after successful login
+      router.replace('/(tabs)/map');
     } catch (error) {
       console.error('Login failed:', error);
     } finally {
