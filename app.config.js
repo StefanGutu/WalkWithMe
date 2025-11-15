@@ -1,29 +1,32 @@
-require('dotenv').config();
+require("dotenv").config();
 
 module.exports = {
   expo: {
-    name: "WalkWithMe",
+    name: "",
     slug: "WalkWithMe",
     version: "1.0.0",
     orientation: "portrait",
-    icon: "./assets/images/icon.png",
+    icon: "./assets/images/officalLogo.png",
     scheme: "walkwithme",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
     ios: {
       supportsTablet: true,
       infoPlist: {
-        NSLocationWhenInUseUsageDescription: "This app needs access to your location to show you on the map and track your walks.",
-        NSCameraUsageDescription: "This app needs access to your camera to take photos during your walks.",
-        NSPhotoLibraryUsageDescription: "This app needs access to your photo library to save your walk photos."
-      }
+        NSLocationWhenInUseUsageDescription:
+          "This app needs access to your location to show you on the map and track your walks.",
+        NSCameraUsageDescription:
+          "This app needs access to your camera to take photos during your walks.",
+        NSPhotoLibraryUsageDescription:
+          "This app needs access to your photo library to save your walk photos.",
+      },
     },
     android: {
       adaptiveIcon: {
-        backgroundColor: "#E6F4FE",
+        backgroundColor: "#2f6388ff",
         foregroundImage: "./assets/images/android-icon-foreground.png",
         backgroundImage: "./assets/images/android-icon-background.png",
-        monochromeImage: "./assets/images/android-icon-monochrome.png"
+        monochromeImage: "./assets/images/android-icon-monochrome.png",
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
@@ -32,42 +35,43 @@ module.exports = {
         "ACCESS_COARSE_LOCATION",
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "WRITE_EXTERNAL_STORAGE",
       ],
       config: {
         googleMaps: {
-          apiKey: "YOUR_GOOGLE_MAPS_API_KEY"
-        }
-      }
+          apiKey: "YOUR_GOOGLE_MAPS_API_KEY",
+        },
+      },
     },
     web: {
       output: "static",
-      favicon: "./assets/images/favicon.png"
+      favicon: "./assets/images/favicon.png",
     },
     plugins: [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          image: "./assets/images/splash-icon.png",
+          image: "./assets/images/officalLogo.png",
           imageWidth: 200,
           resizeMode: "contain",
           backgroundColor: "#ffffff",
           dark: {
-            backgroundColor: "#000000"
-          }
-        }
+            backgroundColor: "#000000",
+          },
+        },
       ],
       [
         "expo-location",
         {
-          locationAlwaysAndWhenInUsePermission: "Allow WalkWithMe to use your location to show you on the map and track your walks."
-        }
-      ]
+          locationAlwaysAndWhenInUsePermission:
+            "Allow WalkWithMe to use your location to show you on the map and track your walks.",
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,
-      reactCompiler: true
+      reactCompiler: true,
     },
     extra: {
       firebaseApiKey: process.env.FIREBASE_API_KEY,
@@ -76,6 +80,6 @@ module.exports = {
       firebaseStorageBucket: process.env.FIREBASE_STORAGE_BUCKET,
       firebaseMessagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
       firebaseAppId: process.env.FIREBASE_APP_ID,
-    }
-  }
+    },
+  },
 };
