@@ -4,14 +4,16 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { FormInput } from '@/components/auth/FormInput';
 import { Button } from '@/components/auth/Button';
-import { validateEmail, validatePassword } from '@/utils/validation';
+import { validateEmail } from '@/utils/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/utils/firebase/AuthContext';
 
 export default function LoginScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
+  const { signIn } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,28 +24,37 @@ export default function LoginScreen() {
     // Clear previous errors
     setErrors({});
 
-    // Validate inputs
+    // Validate email only (Firebase will validate password)
     const emailValidation = validateEmail(email);
-    const passwordValidation = validatePassword(password);
 
-    if (!emailValidation.isValid || !passwordValidation.isValid) {
+    if (!emailValidation.isValid) {
       setErrors({
         email: emailValidation.error,
-        password: passwordValidation.error,
       });
       return;
     }
 
-    // Simulate API call
+    if (!password) {
+      setErrors({ password: 'Password is required' });
+      return;
+    }
+
+    // Firebase authentication
     setLoading(true);
     try {
-      // TODO: Replace with actual authentication logic
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      console.log('Login successful:', { email, password });
-      // Navigate to map screen after successful login
-      router.replace('/(tabs)/map');
+      const { error } = await signIn(email, password);
+
+      if (error) {
+        // Afișează eroarea în UI
+        setErrors({ password: error.message });
+      } else {
+        // Autentificare reușită - navigăm la map
+        console.log('Login successful');
+        router.replace('/(tabs)/map');
+      }
     } catch (error) {
       console.error('Login failed:', error);
+      setErrors({ password: 'An unexpected error occurred. Please try again.' });
     } finally {
       setLoading(false);
     }

@@ -7,6 +7,7 @@ import { Button } from '@/components/auth/Button';
 import { validateEmail, validatePassword, validateName, validatePasswordMatch } from '@/utils/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/utils/firebase/AuthContext';
 
 interface PasswordRequirements {
   minLength: boolean;
@@ -19,6 +20,7 @@ export default function SignupScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme ?? 'light'];
+  const { signUp } = useAuth();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -80,16 +82,28 @@ export default function SignupScreen() {
       return;
     }
 
-    // Simulate API call
+    // Firebase registration
     setLoading(true);
     try {
-      // TODO: Replace with actual registration logic
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      console.log('Signup successful:', formData);
-      // Navigate to login or main app after successful signup
-      // router.replace('/login');
+      const { error } = await signUp(formData.email, formData.password, formData.name);
+
+      if (error) {
+        // Afișează eroarea în UI - determinăm ce câmp să evidențiem
+        if (error.code === 'auth/email-already-in-use') {
+          setErrors({ email: error.message });
+        } else if (error.code === 'auth/weak-password') {
+          setErrors({ password: error.message });
+        } else {
+          setErrors({ email: error.message });
+        }
+      } else {
+        // Înregistrare reușită - navigăm la map
+        console.log('Signup successful');
+        router.replace('/(tabs)/map');
+      }
     } catch (error) {
       console.error('Signup failed:', error);
+      setErrors({ email: 'An unexpected error occurred. Please try again.' });
     } finally {
       setLoading(false);
     }
