@@ -1,8 +1,8 @@
 // domain/tracking/tracker.ts
 
-import type { LatLng, CellId } from '../geo/grid';
-import { latLngToCell } from '../geo/grid';
-import { haversineDistance } from '../geo/distance';
+import type { LatLng, CellId } from "../geo/grid";
+import { latLngToCell } from "../geo/grid";
+import { haversineDistance } from "../geo/distance";
 
 // Starea user-ului care se plimbă prin oraș
 export type TrackingState = {
@@ -61,11 +61,11 @@ export function handleLocationUpdate(
 
   // 2) celula curentă + bonus dacă e nouă
   const cellId = latLngToCell(newLocation);
-  if (!state.visitedCells.has(cellId)) {
+  const alreadyHad = state.visitedCells.has(cellId);
+
+  if (!alreadyHad) {
     state.visitedCells.add(cellId);
     newCellVisited = true;
-
-    // bonus pentru explorarea unei celule noi
     gainedPoints += 50;
   }
 
@@ -78,6 +78,6 @@ export function handleLocationUpdate(
     gainedDistance,
     gainedPoints,
     newCellVisited,
-    lastCellId: cellId
+    lastCellId: cellId,
   };
 }
