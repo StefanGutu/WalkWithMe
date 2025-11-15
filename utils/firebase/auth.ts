@@ -16,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './config';
+import { createClient } from '@/models/Client';
 
 export interface AuthErrorResponse {
   code: string;
@@ -23,11 +24,14 @@ export interface AuthErrorResponse {
 }
 
 export interface UserProfile {
-  uid: string;
+  clientId: string;
+  name: string;
   email: string;
-  displayName: string;
+  accumulatedScore: number;
+  mapGridIds: number[];
+  imageQuestSolvedIds: number[];
   createdAt: any;
-  lastLoginAt: any;
+  lastLoginAt?: any;
 }
 
 /**
@@ -79,16 +83,17 @@ export const registerUser = async (
     // Actualizează profilul cu numele
     await updateProfile(userCredential.user, { displayName });
 
-    // Creează documentul utilizatorului în Firestore
-    const userProfile: UserProfile = {
-      uid: userCredential.user.uid,
+    // Creează documentul Client în colecția 'clients'
+    const clientData = createClient({
+      clientId: userCredential.user.uid,
+      name: displayName,
       email: userCredential.user.email!,
-      displayName,
-      createdAt: serverTimestamp(),
-      lastLoginAt: serverTimestamp(),
-    };
+    });
 
-    await setDoc(doc(db, 'users', userCredential.user.uid), userProfile);
+    await setDoc(doc(db, 'clients', userCredential.user.uid), {
+      ...clientData,
+      createdAt: serverTimestamp(),
+    });
 
     return { user: userCredential.user };
   } catch (error) {
@@ -117,9 +122,9 @@ export const loginUser = async (
       password
     );
 
-    // Actualizează timpul ultimei autentificări
+    // Actualizează timpul ultimei autentificări în colecția clients
     await setDoc(
-      doc(db, 'users', userCredential.user.uid),
+      doc(db, 'clients', userCredential.user.uid),
       { lastLoginAt: serverTimestamp() },
       { merge: true }
     );
@@ -170,11 +175,11 @@ export const resetPassword = async (email: string): Promise<{ success: boolean; 
 };
 
 /**
- * Obține profilul utilizatorului din Firestore
+ * Obține profilul utilizatorului din Firestore (colecția clients)
  */
 export const getUserProfile = async (uid: string): Promise<UserProfile | null> => {
   try {
-    const docRef = doc(db, 'users', uid);
+    const docRef = doc(db, 'clients', uid);
     const docSnap = await getDoc(docRef);
 
     if (docSnap.exists()) {
