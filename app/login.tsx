@@ -4,6 +4,7 @@ import { Colors } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useAuth } from "@/utils/firebase/AuthContext";
 import { validateEmail } from "@/utils/validation";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
@@ -16,6 +17,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
+// 🔐 CREDENȚIALE ADMIN HARDCODATE
+const ADMIN_EMAIL = "admin@walkwithme.com";
+const ADMIN_PASSWORD = "Admin122";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -30,17 +35,20 @@ export default function LoginScreen() {
   );
   const [loading, setLoading] = useState(false);
 
+  // Quick fill admin credentials
+  // const fillAdminCredentials = () => {
+  //   setEmail(ADMIN_EMAIL);
+  //   setPassword(ADMIN_PASSWORD);
+  //   setErrors({});
+  // };
+
   const handleLogin = async () => {
     // Clear previous errors
     setErrors({});
 
-    // Validate email only (Firebase will validate password)
-    const emailValidation = validateEmail(email);
-
-    if (!emailValidation.isValid) {
-      setErrors({
-        email: emailValidation.error,
-      });
+    // Validare email și parolă
+    if (!email.trim()) {
+      setErrors({ email: "Email is required" });
       return;
     }
 
@@ -49,17 +57,45 @@ export default function LoginScreen() {
       return;
     }
 
-    // Firebase authentication
     setLoading(true);
+
     try {
+      // ✅ VERIFICARE ADMIN: Credențiale hardcodate (fără Firebase)
+      if (
+        email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
+        password === ADMIN_PASSWORD
+      ) {
+        console.log("🔐 Admin login successful!");
+
+        // Salvează starea de admin în AsyncStorage
+        await AsyncStorage.setItem("isAdmin", "true");
+        await AsyncStorage.setItem("adminEmail", ADMIN_EMAIL);
+        await AsyncStorage.setItem("userEmail", email.trim());
+
+        // Redirect la map ca admin
+        setLoading(false);
+        router.replace("/(tabs)/map");
+        return;
+      }
+
+      // Validare email pentru useri normali
+      const emailValidation = validateEmail(email);
+      if (!emailValidation.isValid) {
+        setErrors({
+          email: emailValidation.error,
+        });
+        setLoading(false);
+        return;
+      }
+
+      // Pentru useri normali - Firebase authentication
       const { error } = await signIn(email, password);
 
       if (error) {
-        // Afișează eroarea în UI
         setErrors({ password: error.message });
       } else {
-        // Autentificare reușită - navigăm la map
-        console.log("Login successful");
+        console.log("Login successful (regular user)");
+        await AsyncStorage.removeItem("isAdmin");
         router.replace("/(tabs)/map");
       }
     } catch (error) {
@@ -122,6 +158,15 @@ export default function LoginScreen() {
               Forgot Password?
             </Text>
           </TouchableOpacity>
+
+          {/* Quick Admin Login Button
+          <TouchableOpacity
+            style={styles.adminQuickFill}
+            onPress={fillAdminCredentials}
+            disabled={loading}
+          >
+            <Text style={styles.adminQuickFillText}>🔑 Quick Admin Login</Text>
+          </TouchableOpacity> */}
 
           <Button
             title="Sign In"
@@ -192,6 +237,19 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   forgotPasswordText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  adminQuickFill: {
+    backgroundColor: "#FF6B35",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    marginBottom: 16,
+    alignItems: "center",
+  },
+  adminQuickFillText: {
+    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "600",
   },
