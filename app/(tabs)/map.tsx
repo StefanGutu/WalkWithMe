@@ -1,4 +1,5 @@
 import type { LatLng } from "@/domain/geo/grid";
+import { latLngToCell } from "@/domain/geo/grid";
 import {
   createInitialTrackingState,
   handleLocationUpdate,
@@ -27,7 +28,7 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   });
 
-   // Starea de tracking (distanță, puncte, celule vizitate)
+  // Starea de tracking (distanță, puncte, celule vizitate)
   const [trackingState, setTrackingState] = useState<TrackingState>(
     () => createInitialTrackingState()
   );
@@ -37,7 +38,6 @@ export default function MapScreen() {
     []
   );
 
-  // Get user's current location
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
     let subscription: any = null;
@@ -83,14 +83,12 @@ export default function MapScreen() {
           setTrackingState((prevState) => {
             const result = handleLocationUpdate(prevState, newLoc);
 
-            // Dacă a intrat într-o celulă nouă, o adăugăm în lista pt hartă
+            // Dacă a intrat într-o celulă nouă, adăugăm un cerc la poziția utilizatorului
             if (result.newCellVisited) {
               setVisitedCellsLocations((prev) => [...prev, newLoc]);
             }
 
-            // poți să vezi în consolă cum cresc punctele
             console.log("Total points:", result.state.points);
-
             return result.state;
           });
         }
@@ -104,7 +102,6 @@ export default function MapScreen() {
       }
     };
   }, []);
-
 
   // Custom map style - hides POIs, businesses, labels, etc.
   const customMapStyle = [
@@ -130,7 +127,6 @@ export default function MapScreen() {
 
   const handleCameraPress = async () => {
     try {
-      // Request camera permissions
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
       if (status !== "granted") {
@@ -142,7 +138,6 @@ export default function MapScreen() {
         return;
       }
 
-      // Launch camera
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
@@ -154,15 +149,11 @@ export default function MapScreen() {
         const photo = result.assets[0];
         console.log("Photo captured:", photo.uri);
 
-        // Show success message
         Alert.alert(
           "Photo Captured!",
           "Your photo has been saved successfully.",
           [{ text: "OK" }]
         );
-
-        // TODO: Save photo to backend or local storage
-        // You can add navigation to a screen to display/edit the photo
       }
     } catch (error) {
       console.error("Error launching camera:", error);
@@ -170,6 +161,32 @@ export default function MapScreen() {
         { text: "OK" },
       ]);
     }
+  };
+
+  const handleMapPress = (event: any) => {
+    const { latitude, longitude } = event.nativeEvent.coordinate;
+
+    const loc: LatLng = { lat: latitude, lng: longitude };
+    const cellId = latLngToCell(loc);
+
+    console.log("Clicked cell:", cellId);
+
+    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
+
+    // // 1) actualizăm trackingState (pentru logică)
+    // setTrackingState((prev) => {
+    //   const newState: TrackingState = {
+    //     ...prev,
+    //     visitedCells: new Set(prev.visitedCells),
+    //   };
+    //   newState.visitedCells.add(cellId);
+    //   return newState;
+    // });
+
+    // // 2) punem cerc exact la locul apăsat (debug frumos)
+    // setVisitedCellsLocations((prev) => [...prev, loc]);
+
+    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
   };
 
   const handleProfilePress = () => {
@@ -182,7 +199,6 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Google Map */}
       <MapView
         style={styles.map}
         region={region}
@@ -195,6 +211,7 @@ export default function MapScreen() {
         showsTraffic={false}
         showsIndoors={false}
         toolbarEnabled={false}
+        onPress={handleMapPress}
       >
         {visitedCellsLocations.map((loc, index) => (
           <Circle
@@ -203,13 +220,12 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={25}                // ~jumătate din 50m => vizual ok
+            radius={35}
             strokeWidth={0}
-            fillColor="rgba(0, 255, 0, 0.25)" // verde transparent
+            fillColor="rgba(0, 255, 0, 0.45)"
           />
         ))}
       </MapView>
-
 
       {/* Top Left - Leaderboard Button */}
       <TouchableOpacity
@@ -229,7 +245,7 @@ export default function MapScreen() {
         <Ionicons name="person" size={24} color="#3e5abcff" />
       </TouchableOpacity>
 
-      {/* Bottom Center - Camera Button (replaces QR code) */}
+      {/* Bottom Center - Camera Button */}
       <TouchableOpacity
         style={styles.cameraButton}
         onPress={handleCameraPress}
