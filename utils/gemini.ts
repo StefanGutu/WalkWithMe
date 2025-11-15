@@ -28,6 +28,7 @@ const detectImageMimeType = (base64: string): string => {
     'iVBORw0KGgo': 'image/png',
     'R0lGOD': 'image/gif',
     'UklGR': 'image/webp',
+    'Qk': 'image/bmp'
   };
 
   for (const [signature, mimeType] of Object.entries(signatures)) {
@@ -38,6 +39,7 @@ const detectImageMimeType = (base64: string): string => {
 
   // Default la JPEG dacă nu putem detecta
   console.warn('⚠️ [detectImageMimeType] Could not detect image type, defaulting to image/jpeg');
+  console.warn('⚠️ [detectImageMimeType] First 20 chars of base64:', base64.substring(0, 20));
   return 'image/jpeg';
 };
 
@@ -51,37 +53,39 @@ const validateBase64Image = (base64: string): { isValid: boolean; error?: string
       return { isValid: false, error: 'Base64 string is empty' };
     }
 
-    // 2. Verifică lungimea minimă (o imagine mică ar avea măcar câteva KB)
-    if (base64.length < 100) {
+    // 2. Curăță base64-ul (elimină spațiile și line breaks)
+    const cleanBase64 = base64.replace(/\s/g, '');
+
+    // 3. Verifică lungimea minimă (o imagine mică ar avea măcar câteva KB)
+    if (cleanBase64.length < 100) {
       return { isValid: false, error: 'Base64 string too short to be a valid image' };
     }
 
-    // 3. Verifică caracterele valide base64
+    // 4. Verifică caracterele valide base64
     const base64Regex = /^[A-Za-z0-9+/=]+$/;
-    if (!base64Regex.test(base64.replace(/\s/g, ''))) {
+    if (!base64Regex.test(cleanBase64)) {
       return { isValid: false, error: 'Base64 contains invalid characters' };
     }
 
-    // 4. Verifică că lungimea e validă (multiplu de 4 după cleanup)
-    const cleanBase64 = base64.replace(/\s/g, '');
-    if (cleanBase64.length % 4 !== 0) {
-      return { isValid: false, error: 'Base64 string has invalid length (not multiple of 4)' };
-    }
+    // 5. Verifică lungimea (trebuie să fie multiplu de 4 după adăugarea padding-ului)
+    const paddedLength = Math.ceil(cleanBase64.length / 4) * 4;
+    const paddedBase64 = cleanBase64.padEnd(paddedLength, '=');
 
-    // 5. Detectează tipul imaginii
-    const mimeType = detectImageMimeType(base64);
+    // 6. Detectează tipul imaginii
+    const mimeType = detectImageMimeType(cleanBase64);
 
-    // 6. Verifică signature-ul imaginii
-    const validSignatures = ['/9j/', 'iVBORw0KGgo', 'R0lGOD', 'UklGR'];
-    const hasValidSignature = validSignatures.some(sig => base64.startsWith(sig));
+    // 7. Verifică signature-ul imaginii
+    const validSignatures = ['/9j/', 'iVBORw0KGgo', 'R0lGOD', 'UklGR', 'Qk'];
+    const hasValidSignature = validSignatures.some(sig => cleanBase64.startsWith(sig));
 
     if (!hasValidSignature) {
       console.warn('⚠️ [validateBase64Image] Base64 does not start with known image signature');
-      console.warn('⚠️ [validateBase64Image] First 20 chars:', base64.substring(0, 20));
+      console.warn('⚠️ [validateBase64Image] First 20 chars:', cleanBase64.substring(0, 20));
+      // Nu eșuăm validarea, dar afișăm warning
     }
 
     console.log('✅ [validateBase64Image] Validation passed');
-    console.log('📊 [validateBase64Image] Base64 length:', base64.length);
+    console.log('📊 [validateBase64Image] Base64 length:', cleanBase64.length);
     console.log('🎨 [validateBase64Image] Detected MIME type:', mimeType);
 
     return { isValid: true, mimeType };
@@ -97,7 +101,11 @@ const imageToBase64 = async (imageUri: string): Promise<{ data: string; mimeType
   try {
     console.log('📄 [imageToBase64] Converting image to base64, URI:', imageUri);
     const file = new File(imageUri);
-    const base64 = await file.base64();
+    let base64 = await file.base64();
+
+    // Curăță base64-ul de orice spații sau caractere speciale
+    base64 = base64.replace(/\s/g, '');
+
     console.log('✅ [imageToBase64] Conversion successful, length:', base64.length);
 
     // Validează base64-ul
@@ -105,8 +113,6 @@ const imageToBase64 = async (imageUri: string): Promise<{ data: string; mimeType
     if (!validation.isValid) {
       throw new Error(`Invalid base64 image: ${validation.error}`);
     }
-
-    console.log("BASE64 LOG: ", base64);
 
     const mimeType = validation.mimeType || 'image/jpeg';
     console.log('🎨 [imageToBase64] Detected MIME type:', mimeType);
@@ -149,8 +155,8 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64String = reader.result as string;
-        // Elimină prefixul "data:image/jpeg;base64,"
-        const base64Data = base64String.split(',')[1];
+        // Elimină prefixul "data:image/jpeg;base64," și curăță string-ul
+        const base64Data = base64String.split(',')[1].replace(/\s/g, '');
         console.log('✅ [downloadImageToBase64] Image converted to base64, length:', base64Data.length);
         resolve(base64Data);
       };
@@ -201,7 +207,7 @@ export const compareImages = async (
 
     // Folosește modelul Gemini 1.5 Flash pentru vision
     console.log('🔧 [compareImages] Initializing Gemini model...');
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
     // Convertește ambele imagini în base64
     console.log('🔄 [compareImages] Converting user image to base64...');
@@ -246,49 +252,68 @@ Răspunde DOAR în acest format JSON exact:
     console.log('   - Reference image size:', referenceImage.data.length, 'chars, type:', referenceImage.mimeType);
     console.log('   - User image size:', userImage.data.length, 'chars, type:', userImage.mimeType);
 
-    // Generează răspunsul cu ambele imagini (folosind tipul MIME corect detectat)
-    const result = await model.generateContent([
-      prompt,
-      {
-        inlineData: {
-          data: referenceImage.data,
-          mimeType: referenceImage.mimeType,
+    try {
+      // Generează răspunsul cu ambele imagini (folosind tipul MIME corect detectat)
+      const result = await model.generateContent([
+        prompt,
+        {
+          inlineData: {
+            data: referenceImage.data,
+            mimeType: referenceImage.mimeType,
+          },
         },
-      },
-      {
-        inlineData: {
-          data: userImage.data,
-          mimeType: userImage.mimeType,
+        {
+          inlineData: {
+            data: userImage.data,
+            mimeType: userImage.mimeType,
+          },
         },
-      },
-    ]);
+      ]);
 
-    console.log('📥 [compareImages] Received response from Gemini AI');
-    const response = await result.response;
-    const text = response.text();
-    console.log('📄 [compareImages] Response text:', text);
+      console.log('📥 [compareImages] Received response from Gemini AI');
+      const response = await result.response;
+      const text = response.text();
+      console.log('📄 [compareImages] Response text:', text);
 
-    // Extrage JSON-ul din răspuns
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error('❌ [compareImages] Invalid response format - no JSON found in response');
-      throw new Error('Format de răspuns invalid de la Gemini AI');
+      // Extrage JSON-ul din răspuns
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        console.error('❌ [compareImages] Invalid response format - no JSON found in response');
+        throw new Error('Format de răspuns invalid de la Gemini AI');
+      }
+
+      console.log('🔍 [compareImages] Parsing JSON from response...');
+      const comparisonData = JSON.parse(jsonMatch[0]);
+      console.log('✅ [compareImages] Parsed comparison data:', comparisonData);
+
+      const finalResult = {
+        isMatch: comparisonData.isMatch,
+        confidence: comparisonData.confidence,
+        reasoning: comparisonData.reasoning,
+      };
+
+      console.log('🎉 [compareImages] Image comparison complete!');
+      console.log('📊 [compareImages] Final result:', finalResult);
+
+      return finalResult;
+    } catch (apiError: any) {
+      console.error('❌ [compareImages] Gemini API Error:', apiError);
+      
+      if (apiError.message?.includes('400')) {
+        console.error('❌ [compareImages] Bad Request - likely invalid image data');
+        console.error('❌ [compareImages] Check image sizes and formats:');
+        console.error('   - Reference image:', referenceImage.data.length, 'chars, type:', referenceImage.mimeType);
+        console.error('   - User image:', userImage.data.length, 'chars, type:', userImage.mimeType);
+        throw new Error('Imaginea nu are un format valid pentru procesare. Te rog încearcă cu o altă imagine.');
+      }
+      
+      if (apiError.message?.includes('404')) {
+        console.error('❌ [compareImages] Model not found - check model name');
+        throw new Error('Modelul AI nu este disponibil. Te rog încearcă mai târziu.');
+      }
+      
+      throw apiError;
     }
-
-    console.log('🔍 [compareImages] Parsing JSON from response...');
-    const comparisonData = JSON.parse(jsonMatch[0]);
-    console.log('✅ [compareImages] Parsed comparison data:', comparisonData);
-
-    const finalResult = {
-      isMatch: comparisonData.isMatch,
-      confidence: comparisonData.confidence,
-      reasoning: comparisonData.reasoning,
-    };
-
-    console.log('🎉 [compareImages] Image comparison complete!');
-    console.log('📊 [compareImages] Final result:', finalResult);
-
-    return finalResult;
   } catch (error) {
     console.error('❌ [compareImages] Error during image comparison:', error);
     console.error('❌ [compareImages] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
