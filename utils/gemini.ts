@@ -23,12 +23,15 @@ const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
  */
 const imageToBase64 = async (imageUri: string): Promise<string> => {
   try {
+    console.log('📄 [imageToBase64] Converting image to base64, URI:', imageUri);
     const base64 = await FileSystem.readAsStringAsync(imageUri, {
       encoding: 'base64',
     });
+    console.log('✅ [imageToBase64] Conversion successful, length:', base64.length);
     return base64;
   } catch (error) {
-    console.error('Eroare la conversia imaginii în base64:', error);
+    console.error('❌ [imageToBase64] Error converting image to base64:', error);
+    console.error('❌ [imageToBase64] URI was:', imageUri);
     throw new Error('Nu s-a putut procesa imaginea');
   }
 };
@@ -38,21 +41,35 @@ const imageToBase64 = async (imageUri: string): Promise<string> => {
  */
 const downloadImageToBase64 = async (imageUrl: string): Promise<string> => {
   try {
+    console.log('🌐 [downloadImageToBase64] Fetching image from URL:', imageUrl);
     const response = await fetch(imageUrl);
+    console.log('📡 [downloadImageToBase64] Fetch response status:', response.status);
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
+    }
+
     const blob = await response.blob();
-    
+    console.log('📦 [downloadImageToBase64] Blob received, size:', blob.size, 'type:', blob.type);
+
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         const base64String = reader.result as string;
         // Elimină prefixul "data:image/jpeg;base64,"
-        resolve(base64String.split(',')[1]);
+        const base64Data = base64String.split(',')[1];
+        console.log('✅ [downloadImageToBase64] Image converted to base64, length:', base64Data.length);
+        resolve(base64Data);
       };
-      reader.onerror = reject;
+      reader.onerror = (error) => {
+        console.error('❌ [downloadImageToBase64] FileReader error:', error);
+        reject(error);
+      };
       reader.readAsDataURL(blob);
     });
   } catch (error) {
-    console.error('Eroare la descărcarea imaginii:', error);
+    console.error('❌ [downloadImageToBase64] Error downloading image:', error);
+    console.error('❌ [downloadImageToBase64] URL was:', imageUrl);
     throw new Error('Nu s-a putut descărca imaginea de referință');
   }
 };
@@ -71,18 +88,30 @@ export const compareImages = async (
   questDescription: string
 ): Promise<ImageComparisonResult> => {
   try {
+    console.log('🤖 [compareImages] Starting image comparison with Gemini AI...');
+    console.log('📸 [compareImages] User image URI:', userImageUri);
+    console.log('🖼️ [compareImages] Reference image URL:', referenceImageUrl);
+    console.log('📝 [compareImages] Quest description:', questDescription);
+
     // Folosește modelul Gemini Pro Vision
+    console.log('🔧 [compareImages] Initializing Gemini model...');
     const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
     // Convertește ambele imagini în base64
+    console.log('🔄 [compareImages] Converting user image to base64...');
     const userImageBase64 = await imageToBase64(userImageUri);
-    
+    console.log('✅ [compareImages] User image converted, length:', userImageBase64.length);
+
     // Descarcă și convertește imaginea de referință
     let referenceImageBase64: string;
     if (referenceImageUrl.startsWith('http')) {
+      console.log('🌐 [compareImages] Downloading reference image from URL...');
       referenceImageBase64 = await downloadImageToBase64(referenceImageUrl);
+      console.log('✅ [compareImages] Reference image downloaded and converted, length:', referenceImageBase64.length);
     } else {
+      console.log('📁 [compareImages] Converting local reference image to base64...');
       referenceImageBase64 = await imageToBase64(referenceImageUrl);
+      console.log('✅ [compareImages] Reference image converted, length:', referenceImageBase64.length);
     }
 
     // Creează prompt-ul pentru compararea imaginilor
@@ -103,6 +132,7 @@ Răspunde DOAR în acest format JSON exact:
   "reasoning": "explicație scurtă"
 }`;
 
+    console.log('📤 [compareImages] Sending request to Gemini AI...');
     // Generează răspunsul cu ambele imagini
     const result = await model.generateContent([
       prompt,
@@ -120,24 +150,35 @@ Răspunde DOAR în acest format JSON exact:
       },
     ]);
 
+    console.log('📥 [compareImages] Received response from Gemini AI');
     const response = await result.response;
     const text = response.text();
-    
+    console.log('📄 [compareImages] Response text:', text);
+
     // Extrage JSON-ul din răspuns
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
+      console.error('❌ [compareImages] Invalid response format - no JSON found in response');
       throw new Error('Format de răspuns invalid de la Gemini AI');
     }
 
+    console.log('🔍 [compareImages] Parsing JSON from response...');
     const comparisonData = JSON.parse(jsonMatch[0]);
+    console.log('✅ [compareImages] Parsed comparison data:', comparisonData);
 
-    return {
+    const finalResult = {
       isMatch: comparisonData.isMatch,
       confidence: comparisonData.confidence,
       reasoning: comparisonData.reasoning,
     };
+
+    console.log('🎉 [compareImages] Image comparison complete!');
+    console.log('📊 [compareImages] Final result:', finalResult);
+
+    return finalResult;
   } catch (error) {
-    console.error('Eroare la compararea imaginilor cu Gemini:', error);
+    console.error('❌ [compareImages] Error during image comparison:', error);
+    console.error('❌ [compareImages] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
     throw new Error('Nu s-au putut compara imaginile. Te rog încearcă din nou.');
   }
 };

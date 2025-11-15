@@ -29,6 +29,9 @@ export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext
   const { user } = useAuth();
 
+  console.log("🚀 [MapScreen] Component rendered/re-rendered");
+  console.log("👤 [MapScreen] Current user:", user ? { uid: user.uid, email: user.email } : "null");
+
   // Initial coordinates for Timișoara city center
   const [region, setRegion] = useState({
     latitude: 45.7537,
@@ -62,12 +65,17 @@ export default function MapScreen() {
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
+    console.log("📍 [useEffect:Location] Starting location tracking setup...");
     let subscription: any = null;
 
     (async () => {
       // Request location permission
+      console.log("🔐 [useEffect:Location] Requesting location permission...");
       let { status } = await Location.requestForegroundPermissionsAsync();
+      console.log("✅ [useEffect:Location] Permission status:", status);
+
       if (status !== "granted") {
+        console.log("❌ [useEffect:Location] Location permission denied");
         Alert.alert(
           "Permission denied",
           "Location permission is required to use this feature"
@@ -76,11 +84,13 @@ export default function MapScreen() {
       }
 
       // Get current location
+      console.log("📍 [useEffect:Location] Getting current position...");
       let location = await Location.getCurrentPositionAsync({});
       const currentLocation: LatLng = {
         lat: location.coords.latitude,
         lng: location.coords.longitude,
       };
+      console.log("✅ [useEffect:Location] Current location obtained:", currentLocation);
 
       // Setează locația curentă
       setCurrentLocation(currentLocation);
@@ -92,6 +102,7 @@ export default function MapScreen() {
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       });
+      console.log("🗺️ [useEffect:Location] Map region updated to current location");
 
       // Începem să urmărim mișcarea user-ului
       subscription = await Location.watchPositionAsync(
@@ -135,13 +146,36 @@ export default function MapScreen() {
   // Încarcă quest-urile cu statusul lor
   useEffect(() => {
     const loadQuests = async () => {
-      if (!user) return; // Nu încărcăm quest-uri dacă utilizatorul nu e autentificat
-      
+      if (!user) {
+        console.log("⚠️ [loadQuests] No user authenticated, skipping quest loading");
+        return; // Nu încărcăm quest-uri dacă utilizatorul nu e autentificat
+      }
+
       try {
+        console.log("📥 [loadQuests] Loading quests for user:", user.uid);
         const questsWithStatus = await getQuestsWithStatus(user.uid);
+        console.log("✅ [loadQuests] Quests loaded successfully, count:", questsWithStatus.length);
+        console.log("📋 [loadQuests] All quests details:", JSON.stringify(questsWithStatus, null, 2));
+
+        // Log fiecare quest individual pentru debugging
+        questsWithStatus.forEach((quest, index) => {
+          console.log(`🎯 [loadQuests] Quest ${index + 1}:`, {
+            questId: quest.questId,
+            description: quest.description,
+            latitude: quest.latitude,
+            longitude: quest.longitude,
+            imageUrl: quest.imageUrl,
+            score: quest.score,
+            questRadius: quest.questRadius,
+            isSolved: quest.isSolved,
+            createdAt: quest.createdAt,
+          });
+        });
+
         setQuests(questsWithStatus);
       } catch (error) {
-        console.error("Eroare la încărcarea quest-urilor:", error);
+        console.error("❌ [loadQuests] Error loading quests:", error);
+        console.error("❌ [loadQuests] Error stack:", error instanceof Error ? error.stack : "No stack trace");
       }
     };
 
@@ -171,9 +205,15 @@ export default function MapScreen() {
   ];
 
   const handleCameraPress = async () => {
+    console.log("📷 [handleCameraPress] Camera button pressed!");
+    console.log("👤 [handleCameraPress] Current user:", user ? user.uid : "null");
+    console.log("📍 [handleCameraPress] Current location:", currentLocation);
+    console.log("🎯 [handleCameraPress] Loaded quests count:", quests.length);
+
     try {
       // Verifică dacă utilizatorul este autentificat
       if (!user) {
+        console.log("⚠️ [handleCameraPress] User not authenticated");
         Alert.alert(
           "Autentificare necesară",
           "Trebuie să fii autentificat pentru a completa quest-uri.",
@@ -184,6 +224,7 @@ export default function MapScreen() {
 
       // Verifică dacă locația utilizatorului este disponibilă
       if (!currentLocation) {
+        console.log("⚠️ [handleCameraPress] Location not available");
         Alert.alert(
           "Locație necesară",
           "Te rog așteaptă până obținem locația ta curentă.",
@@ -192,6 +233,7 @@ export default function MapScreen() {
         return;
       }
 
+      console.log("✅ [handleCameraPress] User and location verified, requesting camera permission...");
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
       if (status !== "granted") {
@@ -204,7 +246,7 @@ export default function MapScreen() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: 'images',
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -212,25 +254,38 @@ export default function MapScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const photo = result.assets[0];
-        console.log("Photo captured:", photo.uri);
+        console.log("📸 Photo captured:", photo.uri);
+        console.log("📍 Current location:", currentLocation);
+        console.log("👤 User ID:", user.uid);
 
         // Afișează indicator de procesare
         setIsProcessingImage(true);
+        console.log("⏳ Started processing image...");
 
         try {
           // Trimite imaginea pentru verificarea quest-ului folosind Gemini AI
+          console.log("🚀 Calling submitQuestImage...");
           const submissionResult = await submitQuestImage(
             photo.uri,
             currentLocation,
             user.uid
           );
 
+          console.log("✅ submitQuestImage completed");
+          console.log("📊 Submission result:", JSON.stringify(submissionResult, null, 2));
+
           setIsProcessingImage(false);
 
           if (submissionResult.success && submissionResult.quest) {
             // Succes! Quest completat
+            console.log("🎉 Quest completed successfully!");
+            console.log("🏆 Quest details:", submissionResult.quest);
+            console.log("💰 Points earned:", submissionResult.pointsEarned);
+
             // Reîncarcă quest-urile pentru a actualiza statusul
+            console.log("🔄 Reloading quests...");
             const updatedQuests = await getQuestsWithStatus(user.uid);
+            console.log("📋 Updated quests count:", updatedQuests.length);
             setQuests(updatedQuests);
 
             setResultMessage(
@@ -241,24 +296,34 @@ export default function MapScreen() {
               `${submissionResult.result.reasoning}`
             );
             setShowResultModal(true);
+            console.log("✅ Result modal shown (success)");
           } else {
             // Nu s-a găsit potrivire
+            console.log("❌ No quest match found");
+            console.log("📝 Result reasoning:", submissionResult.result?.reasoning);
+
             setResultMessage(
               `❌ Nu s-a găsit potrivire\n\n` +
               `${submissionResult.result.reasoning}\n\n` +
               `Încearcă să faci o poză unui monument sau locație de quest din apropiere!`
             );
             setShowResultModal(true);
+            console.log("✅ Result modal shown (no match)");
           }
         } catch (error) {
           setIsProcessingImage(false);
-          console.error("Error processing image:", error);
+          console.error("❌ Error processing image:", error);
+          console.error("❌ Error details:", JSON.stringify(error, null, 2));
+          console.error("❌ Error stack:", error instanceof Error ? error.stack : "No stack trace");
+
           Alert.alert(
             "Eroare",
             "Nu s-a putut procesa imaginea. Te rog verifică conexiunea la internet și încearcă din nou.",
             [{ text: "OK" }]
           );
         }
+      } else {
+        console.log("📷 Camera canceled or no photo taken");
       }
     } catch (error) {
       setIsProcessingImage(false);
