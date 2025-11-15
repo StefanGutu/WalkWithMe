@@ -5,19 +5,24 @@ import {
   handleLocationUpdate,
   type TrackingState,
 } from "@/domain/tracking/tracker";
+import type { ImageQuest } from "@/models/ImageQuest";
+import { getQuestsWithStatus, submitQuestImage } from "@/utils/firebase/imageQuest";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
   Platform,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView, { Circle } from "react-native-maps";
+import MapView, { Circle, Marker } from "react-native-maps";
 
 export default function MapScreen() {
   // Initial coordinates for Timișoara city center
@@ -38,6 +43,22 @@ export default function MapScreen() {
     []
   );
 
+  // State pentru locația curentă
+  const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
+  
+  // State pentru procesarea imaginii
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [showResultModal, setShowResultModal] = useState(false);
+  const [resultMessage, setResultMessage] = useState("");
+  
+  // State pentru quest-uri
+  const [quests, setQuests] = useState<Array<ImageQuest & { isSolved: boolean }>>([]);
+  const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
+  const [showQuestDialog, setShowQuestDialog] = useState(false);
+  
+  // TODO: Înlocuiește cu ID-ul real al clientului din AuthContext
+  const CLIENT_ID = "demo_client_123";
+
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
     let subscription: any = null;
@@ -55,14 +76,18 @@ export default function MapScreen() {
 
       // Get current location
       let location = await Location.getCurrentPositionAsync({});
-      const currentLocation = {
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
+      const currentLocation: LatLng = {
+        lat: location.coords.latitude,
+        lng: location.coords.longitude,
       };
+
+      // Setează locația curentă
+      setCurrentLocation(currentLocation);
 
       // Update region to user's location
       setRegion({
-        ...currentLocation,
+        latitude: currentLocation.lat,
+        longitude: currentLocation.lng,
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       });
@@ -79,6 +104,9 @@ export default function MapScreen() {
             lat: loc.coords.latitude,
             lng: loc.coords.longitude,
           };
+
+          // Actualizează locația curentă
+          setCurrentLocation(newLoc);
 
           setTrackingState((prevState) => {
             const result = handleLocationUpdate(prevState, newLoc);
@@ -101,6 +129,20 @@ export default function MapScreen() {
         subscription.remove();
       }
     };
+  }, []);
+
+  // Încarcă quest-urile cu statusul lor
+  useEffect(() => {
+    const loadQuests = async () => {
+      try {
+        const questsWithStatus = await getQuestsWithStatus(CLIENT_ID);
+        setQuests(questsWithStatus);
+      } catch (error) {
+        console.error("Eroare la încărcarea quest-urilor:", error);
+      }
+    };
+
+    loadQuests();
   }, []);
 
   // Custom map style - hides POIs, businesses, labels, etc.
@@ -127,6 +169,16 @@ export default function MapScreen() {
 
   const handleCameraPress = async () => {
     try {
+      // Verifică dacă locația utilizatorului este disponibilă
+      if (!currentLocation) {
+        Alert.alert(
+          "Locație necesară",
+          "Te rog așteaptă până obținem locația ta curentă.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
       if (status !== "granted") {
@@ -149,15 +201,56 @@ export default function MapScreen() {
         const photo = result.assets[0];
         console.log("Photo captured:", photo.uri);
 
-        Alert.alert(
-          "Photo Captured!",
-          "Your photo has been saved successfully.",
-          [{ text: "OK" }]
-        );
+        // Afișează indicator de procesare
+        setIsProcessingImage(true);
+
+        try {
+          // Trimite imaginea pentru verificarea quest-ului folosind Gemini AI
+          const submissionResult = await submitQuestImage(
+            photo.uri,
+            currentLocation,
+            CLIENT_ID
+          );
+
+          setIsProcessingImage(false);
+
+          if (submissionResult.success && submissionResult.quest) {
+            // Succes! Quest completat
+            // Reîncarcă quest-urile pentru a actualiza statusul
+            const updatedQuests = await getQuestsWithStatus(CLIENT_ID);
+            setQuests(updatedQuests);
+
+            setResultMessage(
+              `🎉 Quest Completat!\n\n` +
+              `"${submissionResult.quest.description}"\n\n` +
+              `Încredere: ${submissionResult.result.confidence}%\n` +
+              `Puncte câștigate: ${submissionResult.pointsEarned}\n\n` +
+              `${submissionResult.result.reasoning}`
+            );
+            setShowResultModal(true);
+          } else {
+            // Nu s-a găsit potrivire
+            setResultMessage(
+              `❌ Nu s-a găsit potrivire\n\n` +
+              `${submissionResult.result.reasoning}\n\n` +
+              `Încearcă să faci o poză unui monument sau locație de quest din apropiere!`
+            );
+            setShowResultModal(true);
+          }
+        } catch (error) {
+          setIsProcessingImage(false);
+          console.error("Error processing image:", error);
+          Alert.alert(
+            "Eroare",
+            "Nu s-a putut procesa imaginea. Te rog verifică conexiunea la internet și încearcă din nou.",
+            [{ text: "OK" }]
+          );
+        }
       }
     } catch (error) {
+      setIsProcessingImage(false);
       console.error("Error launching camera:", error);
-      Alert.alert("Error", "Failed to open camera. Please try again.", [
+      Alert.alert("Eroare", "Nu s-a putut deschide camera. Te rog încearcă din nou.", [
         { text: "OK" },
       ]);
     }
@@ -212,6 +305,7 @@ export default function MapScreen() {
         showsIndoors={false}
         toolbarEnabled={false}
         onPress={handleMapPress}
+        onPanDrag={() => setShowQuestDialog(false)} // Ascunde dialogul când se mișcă harta
       >
         {visitedCellsLocations.map((loc, index) => (
           <Circle
@@ -224,6 +318,45 @@ export default function MapScreen() {
             strokeWidth={0}
             fillColor="rgba(0, 255, 0, 0.45)"
           />
+        ))}
+
+        {/* Quest Markers și Radius Circles */}
+        {quests.map((quest) => (
+          <React.Fragment key={quest.questId}>
+            {/* Cerc pentru raza quest-ului */}
+            <Circle
+              center={{
+                latitude: quest.latitude,
+                longitude: quest.longitude,
+              }}
+              radius={quest.questRadius}
+              strokeWidth={2}
+              strokeColor={quest.isSolved ? "rgba(0, 200, 0, 0.5)" : "rgba(255, 165, 0, 0.5)"}
+              fillColor={quest.isSolved ? "rgba(0, 200, 0, 0.1)" : "rgba(255, 165, 0, 0.1)"}
+            />
+
+            {/* Marker pentru quest */}
+            <Marker
+              coordinate={{
+                latitude: quest.latitude,
+                longitude: quest.longitude,
+              }}
+              onPress={() => {
+                if (quest.isSolved) {
+                  setSelectedQuest(quest);
+                  setShowQuestDialog(true);
+                }
+              }}
+            >
+              <View style={styles.markerContainer}>
+                <Ionicons
+                  name={quest.isSolved ? "checkmark-circle" : "help-circle"}
+                  size={40}
+                  color={quest.isSolved ? "#00C853" : "#FF9800"}
+                />
+              </View>
+            </Marker>
+          </React.Fragment>
         ))}
       </MapView>
 
@@ -250,9 +383,57 @@ export default function MapScreen() {
         style={styles.cameraButton}
         onPress={handleCameraPress}
         activeOpacity={0.8}
+        disabled={isProcessingImage}
       >
-        <Ionicons name="camera" size={55} color="#FFFFFF" />
+        {isProcessingImage ? (
+          <ActivityIndicator size="large" color="#FFFFFF" />
+        ) : (
+          <Ionicons name="camera" size={55} color="#FFFFFF" />
+        )}
       </TouchableOpacity>
+
+      {/* Quest Dialog - afișat deasupra marker-ului când quest-ul este solved */}
+      {showQuestDialog && selectedQuest && (
+        <View style={styles.questDialogContainer}>
+          <View style={styles.questDialog}>
+            <Text style={styles.questDialogTitle}>✅ Quest Completat!</Text>
+            <Text style={styles.questDialogDescription}>
+              {selectedQuest.description}
+            </Text>
+            <Text style={styles.questDialogScore}>
+              Puncte: {selectedQuest.score}
+            </Text>
+            <TouchableOpacity
+              style={styles.questDialogButton}
+              onPress={() => setShowQuestDialog(false)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.questDialogButtonText}>Închide</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Result Modal */}
+      <Modal
+        visible={showResultModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowResultModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalText}>{resultMessage}</Text>
+            <TouchableOpacity
+              style={styles.modalButton}
+              onPress={() => setShowResultModal(false)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalButtonText}>Închide</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -304,5 +485,102 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 5,
     zIndex: 10,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 24,
+    marginHorizontal: 20,
+    maxWidth: 400,
+    width: "90%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  modalText: {
+    fontSize: 16,
+    lineHeight: 24,
+    color: "#064E3B",
+    marginBottom: 20,
+    textAlign: "center",
+  },
+  modalButton: {
+    backgroundColor: "#3e5abcff",
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  modalButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  markerContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  questDialogContainer: {
+    position: "absolute",
+    top: Platform.OS === "ios" ? 120 : 100,
+    left: 20,
+    right: 20,
+    alignItems: "center",
+    zIndex: 20,
+  },
+  questDialog: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    maxWidth: 350,
+    width: "100%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    borderWidth: 2,
+    borderColor: "#00C853",
+  },
+  questDialogTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#00C853",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  questDialogDescription: {
+    fontSize: 16,
+    lineHeight: 22,
+    color: "#064E3B",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  questDialogScore: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#3e5abcff",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  questDialogButton: {
+    backgroundColor: "#00C853",
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  questDialogButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
   },
 });
