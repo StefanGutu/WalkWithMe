@@ -1,5 +1,4 @@
 import type { LatLng } from "@/domain/geo/grid";
-import { latLngToCell } from "@/domain/geo/grid";
 import {
   createInitialTrackingState,
   handleLocationUpdate,
@@ -28,7 +27,7 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   });
 
-  // Starea de tracking (distanță, puncte, celule vizitate)
+   // Starea de tracking (distanță, puncte, celule vizitate)
   const [trackingState, setTrackingState] = useState<TrackingState>(
     () => createInitialTrackingState()
   );
@@ -38,6 +37,7 @@ export default function MapScreen() {
     []
   );
 
+  // Get user's current location
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
     let subscription: any = null;
@@ -83,12 +83,14 @@ export default function MapScreen() {
           setTrackingState((prevState) => {
             const result = handleLocationUpdate(prevState, newLoc);
 
-            // Dacă a intrat într-o celulă nouă, adăugăm un cerc la poziția utilizatorului
+            // Dacă a intrat într-o celulă nouă, o adăugăm în lista pt hartă
             if (result.newCellVisited) {
               setVisitedCellsLocations((prev) => [...prev, newLoc]);
             }
 
+            // poți să vezi în consolă cum cresc punctele
             console.log("Total points:", result.state.points);
+
             return result.state;
           });
         }
@@ -102,6 +104,7 @@ export default function MapScreen() {
       }
     };
   }, []);
+
 
   // Custom map style - hides POIs, businesses, labels, etc.
   const customMapStyle = [
@@ -211,7 +214,6 @@ export default function MapScreen() {
         showsTraffic={false}
         showsIndoors={false}
         toolbarEnabled={false}
-        onPress={handleMapPress}
       >
         {visitedCellsLocations.map((loc, index) => (
           <Circle
@@ -220,12 +222,13 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={35}
+            radius={25}                // ~jumătate din 50m => vizual ok
             strokeWidth={0}
-            fillColor="rgba(0, 255, 0, 0.45)"
+            fillColor="rgba(0, 255, 0, 0.25)" // verde transparent
           />
         ))}
       </MapView>
+
 
       {/* Top Left - Leaderboard Button */}
       <TouchableOpacity
