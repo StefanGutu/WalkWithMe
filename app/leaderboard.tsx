@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Platform,
   ScrollView,
@@ -8,145 +8,44 @@ import {
   Text,
   TouchableOpacity,
   View,
+  ActivityIndicator,
 } from "react-native";
+import { getTopClients, UserProfile } from "@/utils/firebase/auth";
+import { useAuth } from "@/utils/firebase/AuthContext";
 
 interface LeaderboardUser {
-  id: number;
+  clientId: string;
   rank: number;
   name: string;
-  distance: string;
-  walks: number;
-  points: number;
+  score: number;
 }
 
 export default function LeaderboardScreen() {
-  // Mock leaderboard data - this will be replaced with actual data from backend
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardUser[]>([
-    {
-      id: 1,
-      rank: 1,
-      name: "Alex Johnson",
-      distance: "245.5 km",
-      walks: 98,
-      points: 2450,
-    },
-    {
-      id: 2,
-      rank: 2,
-      name: "Maria Garcia",
-      distance: "198.2 km",
-      walks: 76,
-      points: 1980,
-    },
-    {
-      id: 3,
-      rank: 3,
-      name: "David Chen",
-      distance: "187.8 km",
-      walks: 72,
-      points: 1875,
-    },
-    {
-      id: 4,
-      rank: 4,
-      name: "Sarah Williams",
-      distance: "165.4 km",
-      walks: 65,
-      points: 1650,
-    },
-    {
-      id: 5,
-      rank: 5,
-      name: "James Brown",
-      distance: "152.9 km",
-      walks: 61,
-      points: 1525,
-    },
-    {
-      id: 6,
-      rank: 6,
-      name: "Emma Davis",
-      distance: "142.3 km",
-      walks: 58,
-      points: 1420,
-    },
-    {
-      id: 7,
-      rank: 7,
-      name: "Michael Wilson",
-      distance: "138.7 km",
-      walks: 55,
-      points: 1385,
-    },
-    {
-      id: 8,
-      rank: 8,
-      name: "Sophia Martinez",
-      distance: "135.1 km",
-      walks: 53,
-      points: 1350,
-    },
-    {
-      id: 9,
-      rank: 9,
-      name: "Daniel Anderson",
-      distance: "128.4 km",
-      walks: 51,
-      points: 1280,
-    },
-    {
-      id: 10,
-      rank: 10,
-      name: "Olivia Taylor",
-      distance: "125.8 km",
-      walks: 49,
-      points: 1255,
-    },
-    {
-      id: 11,
-      rank: 11,
-      name: "Liam Thomas",
-      distance: "122.3 km",
-      walks: 48,
-      points: 1220,
-    },
-    {
-      id: 12,
-      rank: 12,
-      name: "Ava Moore",
-      distance: "118.9 km",
-      walks: 46,
-      points: 1185,
-    },
-    {
-      id: 13,
-      rank: 13,
-      name: "Noah Jackson",
-      distance: "115.6 km",
-      walks: 45,
-      points: 1155,
-    },
-    {
-      id: 14,
-      rank: 14,
-      name: "Isabella White",
-      distance: "112.2 km",
-      walks: 43,
-      points: 1120,
-    },
-    {
-      id: 15,
-      rank: 15,
-      name: "You",
-      distance: "108.5 km",
-      walks: 42,
-      points: 1085,
-    },
-  ]);
+  const { user } = useAuth();
+  const [leaderboardData, setLeaderboardData] = useState<LeaderboardUser[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [selectedTab, setSelectedTab] = useState<
-    "weekly" | "monthly" | "allTime"
-  >("allTime");
+  useEffect(() => {
+    const fetchLeaderboard = async () => {
+      setLoading(true);
+      try {
+        const topClients = await getTopClients(10);
+        const formattedData: LeaderboardUser[] = topClients.map((client, index) => ({
+          clientId: client.clientId,
+          rank: index + 1,
+          name: client.name,
+          score: client.accumulatedScore,
+        }));
+        setLeaderboardData(formattedData);
+      } catch (error) {
+        console.error('Error fetching leaderboard:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchLeaderboard();
+  }, []);
 
   const getRankColor = (rank: number) => {
     switch (rank) {
@@ -168,6 +67,28 @@ export default function LeaderboardScreen() {
     return "ribbon";
   };
 
+  if (loading) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="arrow-back" size={24} color="#064E3B" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Leaderboard</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#059669" />
+          <Text style={styles.loadingText}>Loading leaderboard...</Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -183,104 +104,58 @@ export default function LeaderboardScreen() {
         <View style={styles.headerSpacer} />
       </View>
 
-      {/* Time Period Tabs */}
-      <View style={styles.tabsContainer}>
-        <TouchableOpacity
-          style={[styles.tab, selectedTab === "weekly" && styles.activeTab]}
-          onPress={() => setSelectedTab("weekly")}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              selectedTab === "weekly" && styles.activeTabText,
-            ]}
-          >
-            Weekly
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tab, selectedTab === "monthly" && styles.activeTab]}
-          onPress={() => setSelectedTab("monthly")}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              selectedTab === "monthly" && styles.activeTabText,
-            ]}
-          >
-            Monthly
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tab, selectedTab === "allTime" && styles.activeTab]}
-          onPress={() => setSelectedTab("allTime")}
-          activeOpacity={0.7}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              selectedTab === "allTime" && styles.activeTabText,
-            ]}
-          >
-            All Time
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* Top 3 Podium */}
-      <View style={styles.podiumContainer}>
-        {/* 2nd Place */}
-        <View style={styles.podiumItem}>
-          <View style={[styles.podiumRank, { backgroundColor: "#C0C0C0" }]}>
-            <Ionicons name="trophy" size={24} color="#FFFFFF" />
+      {leaderboardData.length >= 3 && (
+        <View style={styles.podiumContainer}>
+          {/* 2nd Place */}
+          <View style={styles.podiumItem}>
+            <View style={[styles.podiumRank, { backgroundColor: "#C0C0C0" }]}>
+              <Ionicons name="trophy" size={24} color="#FFFFFF" />
+            </View>
+            <View style={[styles.podiumBar, styles.secondPlace]}>
+              <Text style={styles.podiumName}>
+                {leaderboardData[1]?.name.split(" ")[0]}
+              </Text>
+              <Text style={styles.podiumPoints}>
+                {leaderboardData[1]?.score} pts
+              </Text>
+            </View>
+            <Text style={styles.podiumLabel}>2nd</Text>
           </View>
-          <View style={[styles.podiumBar, styles.secondPlace]}>
-            <Text style={styles.podiumName}>
-              {leaderboardData[1]?.name.split(" ")[0]}
-            </Text>
-            <Text style={styles.podiumPoints}>
-              {leaderboardData[1]?.points} pts
-            </Text>
-          </View>
-          <Text style={styles.podiumLabel}>2nd</Text>
-        </View>
 
-        {/* 1st Place */}
-        <View style={styles.podiumItem}>
-          <View style={[styles.podiumRank, { backgroundColor: "#FFD700" }]}>
-            <Ionicons name="trophy" size={28} color="#FFFFFF" />
+          {/* 1st Place */}
+          <View style={styles.podiumItem}>
+            <View style={[styles.podiumRank, { backgroundColor: "#FFD700" }]}>
+              <Ionicons name="trophy" size={28} color="#FFFFFF" />
+            </View>
+            <View style={[styles.podiumBar, styles.firstPlace]}>
+              <Text style={styles.podiumName}>
+                {leaderboardData[0]?.name.split(" ")[0]}
+              </Text>
+              <Text style={styles.podiumPoints}>
+                {leaderboardData[0]?.score} pts
+              </Text>
+            </View>
+            <Text style={styles.podiumLabel}>1st</Text>
           </View>
-          <View style={[styles.podiumBar, styles.firstPlace]}>
-            <Text style={styles.podiumName}>
-              {leaderboardData[0]?.name.split(" ")[0]}
-            </Text>
-            <Text style={styles.podiumPoints}>
-              {leaderboardData[0]?.points} pts
-            </Text>
-          </View>
-          <Text style={styles.podiumLabel}>1st</Text>
-        </View>
 
-        {/* 3rd Place */}
-        <View style={styles.podiumItem}>
-          <View style={[styles.podiumRank, { backgroundColor: "#CD7F32" }]}>
-            <Ionicons name="trophy" size={20} color="#FFFFFF" />
+          {/* 3rd Place */}
+          <View style={styles.podiumItem}>
+            <View style={[styles.podiumRank, { backgroundColor: "#CD7F32" }]}>
+              <Ionicons name="trophy" size={20} color="#FFFFFF" />
+            </View>
+            <View style={[styles.podiumBar, styles.thirdPlace]}>
+              <Text style={styles.podiumName}>
+                {leaderboardData[2]?.name.split(" ")[0]}
+              </Text>
+              <Text style={styles.podiumPoints}>
+                {leaderboardData[2]?.score} pts
+              </Text>
+            </View>
+            <Text style={styles.podiumLabel}>3rd</Text>
           </View>
-          <View style={[styles.podiumBar, styles.thirdPlace]}>
-            <Text style={styles.podiumName}>
-              {leaderboardData[2]?.name.split(" ")[0]}
-            </Text>
-            <Text style={styles.podiumPoints}>
-              {leaderboardData[2]?.points} pts
-            </Text>
-          </View>
-          <Text style={styles.podiumLabel}>3rd</Text>
         </View>
-      </View>
+      )}
 
       {/* Leaderboard List */}
       <ScrollView
@@ -288,57 +163,56 @@ export default function LeaderboardScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.listHeader}>
-          <Text style={styles.listHeaderText}>Full Rankings</Text>
+          <Text style={styles.listHeaderText}>Top 10 Rankings</Text>
         </View>
 
-        {leaderboardData.map((user, index) => (
-          <View
-            key={user.id}
-            style={[
-              styles.listItem,
-              user.name === "You" && styles.currentUserItem,
-            ]}
-          >
-            <View style={styles.rankBadge}>
-              <Ionicons
-                name={getRankIcon(user.rank)}
-                size={20}
-                color={getRankColor(user.rank)}
-              />
-              <Text
-                style={[styles.rankText, { color: getRankColor(user.rank) }]}
-              >
-                {user.rank}
-              </Text>
-            </View>
+        {leaderboardData.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="trophy-outline" size={64} color="#94A3B8" />
+            <Text style={styles.emptyText}>No players yet</Text>
+            <Text style={styles.emptySubtext}>Be the first to score!</Text>
+          </View>
+        ) : (
+          leaderboardData.map((userData) => (
+            <View
+              key={userData.clientId}
+              style={[
+                styles.listItem,
+                userData.clientId === user?.uid && styles.currentUserItem,
+              ]}
+            >
+              <View style={styles.rankBadge}>
+                <Ionicons
+                  name={getRankIcon(userData.rank)}
+                  size={20}
+                  color={getRankColor(userData.rank)}
+                />
+                <Text
+                  style={[styles.rankText, { color: getRankColor(userData.rank) }]}
+                >
+                  {userData.rank}
+                </Text>
+              </View>
 
-            <View style={styles.userInfo}>
-              <Text
-                style={[
-                  styles.userName,
-                  user.name === "You" && styles.currentUserName,
-                ]}
-              >
-                {user.name}
-              </Text>
-              <View style={styles.statsRow}>
-                <View style={styles.stat}>
-                  <Ionicons name="navigate" size={12} color="#64748B" />
-                  <Text style={styles.statText}>{user.distance}</Text>
-                </View>
-                <View style={styles.stat}>
-                  <Ionicons name="footsteps" size={12} color="#64748B" />
-                  <Text style={styles.statText}>{user.walks} walks</Text>
-                </View>
+              <View style={styles.userInfo}>
+                <Text
+                  style={[
+                    styles.userName,
+                    userData.clientId === user?.uid && styles.currentUserName,
+                  ]}
+                >
+                  {userData.name}
+                  {userData.clientId === user?.uid && " (You)"}
+                </Text>
+              </View>
+
+              <View style={styles.scoreBadge}>
+                <Text style={styles.scoreText}>{userData.score}</Text>
+                <Text style={styles.scoreLabel}>pts</Text>
               </View>
             </View>
-
-            <View style={styles.pointsBadge}>
-              <Text style={styles.pointsText}>{user.points}</Text>
-              <Text style={styles.pointsLabel}>pts</Text>
-            </View>
-          </View>
-        ))}
+          ))
+        )}
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
@@ -376,31 +250,16 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 40,
   },
-  tabsContainer: {
-    flexDirection: "row",
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: "#FFFFFF",
-    gap: 8,
-  },
-  tab: {
+  loadingContainer: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#F3F4F6",
+    gap: 16,
   },
-  activeTab: {
-    backgroundColor: "#059669",
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: "600",
+  loadingText: {
+    fontSize: 16,
     color: "#64748B",
-  },
-  activeTabText: {
-    color: "#FFFFFF",
+    marginTop: 12,
   },
   podiumContainer: {
     flexDirection: "row",
@@ -507,34 +366,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     color: "#064E3B",
-    marginBottom: 4,
   },
   currentUserName: {
     color: "#059669",
     fontWeight: "bold",
   },
-  statsRow: {
-    flexDirection: "row",
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 60,
     gap: 12,
   },
-  stat: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  statText: {
-    fontSize: 12,
+  emptyText: {
+    fontSize: 18,
+    fontWeight: "600",
     color: "#64748B",
+    marginTop: 16,
   },
-  pointsBadge: {
+  emptySubtext: {
+    fontSize: 14,
+    color: "#94A3B8",
+  },
+  scoreBadge: {
     alignItems: "flex-end",
   },
-  pointsText: {
+  scoreText: {
     fontSize: 18,
     fontWeight: "bold",
     color: "#059669",
   },
-  pointsLabel: {
+  scoreLabel: {
     fontSize: 10,
     color: "#64748B",
   },
