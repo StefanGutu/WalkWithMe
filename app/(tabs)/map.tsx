@@ -1,3 +1,9 @@
+import type { LatLng } from "@/domain/geo/grid";
+import {
+  createInitialTrackingState,
+  handleLocationUpdate,
+  type TrackingState,
+} from "@/domain/tracking/tracker";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
@@ -10,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView from "react-native-maps";
+import MapView, { Circle } from "react-native-maps";
 
 export default function MapScreen() {
   // Initial coordinates for Timișoara city center
@@ -21,8 +27,21 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   });
 
+   // Starea de tracking (distanță, puncte, celule vizitate)
+  const [trackingState, setTrackingState] = useState<TrackingState>(
+    () => createInitialTrackingState()
+  );
+
+  // Puncte reprezentative pentru celulele vizitate (pt. hartă)
+  const [visitedCellsLocations, setVisitedCellsLocations] = useState<LatLng[]>(
+    []
+  );
+
   // Get user's current location
+  // Get user's current location + urmărim mișcarea
   useEffect(() => {
+    let subscription: any = null;
+
     (async () => {
       // Request location permission
       let { status } = await Location.requestForegroundPermissionsAsync();
@@ -47,8 +66,45 @@ export default function MapScreen() {
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       });
+
+      // Începem să urmărim mișcarea user-ului
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 3000,   // la ~3 secunde
+          distanceInterval: 5,  // sau dacă s-a mișcat > 5m
+        },
+        (loc) => {
+          const newLoc: LatLng = {
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+          };
+
+          setTrackingState((prevState) => {
+            const result = handleLocationUpdate(prevState, newLoc);
+
+            // Dacă a intrat într-o celulă nouă, o adăugăm în lista pt hartă
+            if (result.newCellVisited) {
+              setVisitedCellsLocations((prev) => [...prev, newLoc]);
+            }
+
+            // poți să vezi în consolă cum cresc punctele
+            console.log("Total points:", result.state.points);
+
+            return result.state;
+          });
+        }
+      );
     })();
+
+    // cleanup când se închide ecranul
+    return () => {
+      if (subscription) {
+        subscription.remove();
+      }
+    };
   }, []);
+
 
   // Custom map style - hides POIs, businesses, labels, etc.
   const customMapStyle = [
@@ -139,7 +195,21 @@ export default function MapScreen() {
         showsTraffic={false}
         showsIndoors={false}
         toolbarEnabled={false}
-      />
+      >
+        {visitedCellsLocations.map((loc, index) => (
+          <Circle
+            key={index}
+            center={{
+              latitude: loc.lat,
+              longitude: loc.lng,
+            }}
+            radius={25}                // ~jumătate din 50m => vizual ok
+            strokeWidth={0}
+            fillColor="rgba(0, 255, 0, 0.25)" // verde transparent
+          />
+        ))}
+      </MapView>
+
 
       {/* Top Left - Leaderboard Button */}
       <TouchableOpacity
