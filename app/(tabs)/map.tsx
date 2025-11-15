@@ -249,7 +249,7 @@ export default function MapScreen() {
         mediaTypes: 'images',
         allowsEditing: true,
         aspect: [4, 3],
-        quality: 0.8,
+        quality: 0.5, // 50% quality - reduce tokeni consumați în Gemini API
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
