@@ -27,6 +27,7 @@ export type LocationUpdateResult = {
   gainedDistance: number;
   gainedPoints: number;
   newCellVisited: boolean;
+  lastCellId: CellId;
 };
 
 // procesează un nou punct GPS
@@ -77,5 +78,6 @@ export function handleLocationUpdate(
     gainedDistance,
     gainedPoints,
     newCellVisited,
+    lastCellId: cellId
   };
 }
