@@ -51,8 +51,9 @@ const CACHE_EXPIRY_MS = 5 * 60 * 1000; // 5 minute
 
 // Rate limiting pentru a evita erori 429 (Too Many Requests)
 // Optimizat pentru gemini-2.0-flash-exp free tier
+// FREE TIER LIMITS: 15 RPM (requests per minute) = 1 request per 4 seconds
 let lastApiCallTime = 0;
-const MIN_DELAY_BETWEEN_CALLS_MS = 2000; // 2 secunde între requests pentru free tier
+const MIN_DELAY_BETWEEN_CALLS_MS = 4000; // 4 secunde între requests (safe pentru 15 RPM)
 
 /**
  * Calculează dimensiunea în MB a unui string base64
@@ -111,6 +112,7 @@ const compressImage = async (imageUri: string): Promise<string> => {
 /**
  * Așteaptă pentru a respecta rate limiting (evită 429 errors)
  * CRITIC: Gemini API are limite stricte de RPM (Requests Per Minute)
+ * FREE TIER: 15 RPM = 1 request per 4 seconds minimum
  */
 const waitForRateLimit = async (): Promise<void> => {
   const now = Date.now();
@@ -118,11 +120,15 @@ const waitForRateLimit = async (): Promise<void> => {
 
   if (timeSinceLastCall < MIN_DELAY_BETWEEN_CALLS_MS) {
     const waitTime = MIN_DELAY_BETWEEN_CALLS_MS - timeSinceLastCall;
-    console.log(`⏱️ [waitForRateLimit] Waiting ${waitTime}ms to respect rate limit...`);
+    console.log(`⏱️ [waitForRateLimit] Last request was ${(timeSinceLastCall / 1000).toFixed(1)}s ago`);
+    console.log(`⏱️ [waitForRateLimit] Waiting ${(waitTime / 1000).toFixed(1)}s to respect rate limit...`);
     await new Promise(resolve => setTimeout(resolve, waitTime));
+  } else {
+    console.log(`⏱️ [waitForRateLimit] Last request was ${(timeSinceLastCall / 1000).toFixed(1)}s ago - OK to proceed`);
   }
 
   lastApiCallTime = Date.now();
+  console.log('✅ [waitForRateLimit] Rate limit check complete, proceeding with API call');
 };
 
 /**
@@ -381,11 +387,14 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
 /**
  * Retry logic cu exponential backoff pentru apeluri API Gemini
  * Include și rate limiting pentru a evita 429 errors
+ * 
+ * IMPORTANT: Dacă primim 429 pe prima încercare, înseamnă că API-ul are
+ * propriile limite interne care sunt mai stricte decât rate limiting-ul nostru
  */
 const retryWithBackoff = async <T>(
   fn: () => Promise<T>,
-  maxRetries: number = 3,
-  baseDelay: number = 1000
+  maxRetries: number = 2, // Redus la 2 (total 3 încercări cu prima)
+  baseDelay: number = 10000 // 10 secunde base delay pentru free tier
 ): Promise<T> => {
   let lastError: Error;
 
@@ -394,7 +403,10 @@ const retryWithBackoff = async <T>(
       // Așteaptă pentru rate limiting înainte de fiecare apel
       await waitForRateLimit();
 
-      return await fn();
+      console.log(`🚀 [retryWithBackoff] Attempting API call (attempt ${attempt + 1}/${maxRetries})...`);
+      const result = await fn();
+      console.log(`✅ [retryWithBackoff] API call successful on attempt ${attempt + 1}`);
+      return result;
     } catch (error: any) {
       lastError = error;
 
@@ -404,12 +416,20 @@ const retryWithBackoff = async <T>(
         throw error;
       }
 
-      // Pentru eroare 429, așteaptă mai mult
+      // Pentru eroare 429, așteaptă mult mai mult (free tier are limite stricte)
       if (error.message?.includes('429')) {
         console.error(`❌ [retryWithBackoff] Rate limit exceeded (429) on attempt ${attempt + 1}/${maxRetries}`);
+        
+        // Dacă primim 429 chiar pe prima încercare, înseamnă că am depășit limita zilnică sau minutară
+        if (attempt === 0) {
+          console.error('⚠️ [retryWithBackoff] 429 on FIRST attempt - you may have exceeded daily/minute quota');
+          console.error('⚠️ [retryWithBackoff] Free tier limits: 15 requests/minute, 1500 requests/day');
+        }
+        
         if (attempt < maxRetries - 1) {
-          const delay = 5000 * Math.pow(2, attempt); // 5s, 10s, 20s
-          console.warn(`⚠️ [retryWithBackoff] Waiting ${delay}ms before retry due to rate limit...`);
+          // Delay crescut dramatic: 20s, 60s
+          const delay = 20000 * Math.pow(3, attempt);
+          console.warn(`⚠️ [retryWithBackoff] Waiting ${delay / 1000}s before retry due to rate limit...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
         continue;
@@ -417,8 +437,8 @@ const retryWithBackoff = async <T>(
 
       // Dacă mai avem încercări, așteaptă înainte de retry
       if (attempt < maxRetries - 1) {
-        const delay = baseDelay * Math.pow(2, attempt); // Exponential backoff
-        console.warn(`⚠️ [retryWithBackoff] Attempt ${attempt + 1}/${maxRetries} failed. Retrying in ${delay}ms...`);
+        const delay = baseDelay * Math.pow(2, attempt); // 10s, 20s
+        console.warn(`⚠️ [retryWithBackoff] Attempt ${attempt + 1}/${maxRetries} failed. Retrying in ${delay / 1000}s...`);
         console.warn(`⚠️ [retryWithBackoff] Error:`, error.message);
         await new Promise(resolve => setTimeout(resolve, delay));
       }
@@ -454,6 +474,7 @@ export const compareImages = async (
     console.log('📸 [compareImages] User image URI:', userImageUri);
     console.log('🖼️ [compareImages] Reference image URL:', referenceImageUrl);
     console.log('📝 [compareImages] Quest description:', questDescription);
+    console.log('⏱️ [compareImages] Current timestamp:', new Date().toISOString());
 
     // Folosește modelul gemini-2.0-flash-exp pentru free tier
     console.log('🔧 [compareImages] Initializing Gemini 2.0 Flash Exp model...');
@@ -520,7 +541,7 @@ Respond with ONLY this JSON (no extra text):
           },
         },
       ]);
-    }, 3, 1000); // Max 3 retries, 1s base delay
+    }, 2, 10000); // Max 2 retries (3 total attempts), 10s base delay
 
     console.log('📥 [compareImages] Received response from Gemini AI');
     const response = result.response;
@@ -565,7 +586,7 @@ Respond with ONLY this JSON (no extra text):
 
     if (error.message?.includes('429')) {
       console.error('❌ [compareImages] Rate limit exceeded (429)');
-      throw new Error('Prea multe cereri. Te rog așteaptă câteva secunde și încearcă din nou.');
+      throw new Error('Ai atins limita de cereri pentru AI. Te rog așteaptă 1 minut și încearcă din nou. (Free tier: max 15 cereri/minut)');
     }
 
     if (error.message?.includes('500') || error.message?.includes('503')) {
