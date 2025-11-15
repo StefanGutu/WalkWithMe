@@ -7,7 +7,7 @@
 import type { ImageComparisonResult } from '@/models/ImageQuest';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import Constants from 'expo-constants';
-import * as FileSystem from 'expo-file-system';
+import { File } from 'expo-file-system';
 
 // Inițializare Gemini AI cu API key din configurare
 const GEMINI_API_KEY = Constants.expoConfig?.extra?.geminiApiKey || '';
@@ -24,9 +24,8 @@ const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 const imageToBase64 = async (imageUri: string): Promise<string> => {
   try {
     console.log('📄 [imageToBase64] Converting image to base64, URI:', imageUri);
-    const base64 = await FileSystem.readAsStringAsync(imageUri, {
-      encoding: 'base64',
-    });
+    const file = new File(imageUri);
+    const base64 = await file.base64();
     console.log('✅ [imageToBase64] Conversion successful, length:', base64.length);
     return base64;
   } catch (error) {
@@ -93,9 +92,9 @@ export const compareImages = async (
     console.log('🖼️ [compareImages] Reference image URL:', referenceImageUrl);
     console.log('📝 [compareImages] Quest description:', questDescription);
 
-    // Folosește modelul Gemini Pro Vision
+    // Folosește modelul Gemini 2.0 Flash pentru vision
     console.log('🔧 [compareImages] Initializing Gemini model...');
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
 
     // Convertește ambele imagini în base64
     console.log('🔄 [compareImages] Converting user image to base64...');
@@ -189,7 +188,7 @@ Răspunde DOAR în acest format JSON exact:
  */
 export const analyzeImage = async (imageUri: string): Promise<string> => {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
     const imageBase64 = await imageToBase64(imageUri);
 
     const prompt = `Descrie obiectele principale, monumentele sau subiectele vizibile în această imagine. 
@@ -222,7 +221,7 @@ export const validateImageContent = async (
   expectedObject: string
 ): Promise<{ isValid: boolean; confidence: number; description: string }> => {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
     const imageBase64 = await imageToBase64(imageUri);
 
     const prompt = `Această imagine conține "${expectedObject}"? 
