@@ -10,8 +10,11 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '@/utils/firebase/AuthContext';
 
 export default function ProfileScreen() {
+  const { signOut } = useAuth();
+
   // Mock user data - this will be replaced with actual user data from authentication
   const [userData, setUserData] = useState({
     name: 'User Name',
@@ -34,9 +37,11 @@ export default function ProfileScreen() {
         {
           text: 'Logout',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
+            // Logout using AuthContext
+            await signOut();
             // Navigate back to login screen
-            router.replace('/login' as any);
+            router.replace('/login');
           },
         },
       ]

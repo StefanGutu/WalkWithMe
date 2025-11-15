@@ -379,13 +379,26 @@ export default function MapScreen() {
   };
 
   const handleProfilePress = () => {
-    router.push("/profile" as any);
+    // console.log("Profile button pressed");
+    try {
+      router.push("/profile");
+      // console.log("Navigation to profile triggered");
+    } catch (error) {
+      // console.error("Error navigating to profile:", error);
+      Alert.alert("Navigation Error", "Could not navigate to profile");
+    }
   };
 
   const handleLeaderboardPress = () => {
-    router.push("/leaderboard" as any);
+    // console.log("Leaderboard button pressed");
+    try {
+      router.push("/leaderboard");
+      // console.log("Navigation to leaderboard triggered");
+    } catch (error) {
+      // console.error("Error navigating to leaderboard:", error);
+      Alert.alert("Navigation Error", "Could not navigate to leaderboard");
+    }
   };
-
   return (
     <View style={styles.container}>
       <MapView
@@ -402,6 +415,7 @@ export default function MapScreen() {
         toolbarEnabled={false}
         onPress={handleMapPress}
         onPanDrag={() => setShowQuestDialog(false)} // Ascunde dialogul când se mișcă harta
+        pointerEvents="auto"
       >
         {visitedCellsLocations.map((loc, index) => (
           <Circle
@@ -477,6 +491,8 @@ export default function MapScreen() {
         style={[styles.topButton, styles.topLeftButton]}
         onPress={handleLeaderboardPress}
         activeOpacity={0.8}
+        accessible={true}
+        accessibilityLabel="Leaderboard"
       >
         <Ionicons name="trophy" size={24} color="#3e5abcff" />
       </TouchableOpacity>
@@ -486,6 +502,8 @@ export default function MapScreen() {
         style={[styles.topButton, styles.topRightButton]}
         onPress={handleProfilePress}
         activeOpacity={0.8}
+        accessible={true}
+        accessibilityLabel="Profile"
       >
         <Ionicons name="person" size={24} color="#3e5abcff" />
       </TouchableOpacity>
@@ -495,13 +513,10 @@ export default function MapScreen() {
         style={styles.cameraButton}
         onPress={handleCameraPress}
         activeOpacity={0.8}
-        disabled={isProcessingImage}
+        accessible={true}
+        accessibilityLabel="Camera"
       >
-        {isProcessingImage ? (
-          <ActivityIndicator size="large" color="#FFFFFF" />
-        ) : (
-          <Ionicons name="camera" size={55} color="#FFFFFF" />
-        )}
+        <Ionicons name="camera" size={55} color="#FFFFFF" />
       </TouchableOpacity>
 
       {/* Quest Dialog - afișat deasupra marker-ului când quest-ul este solved */}

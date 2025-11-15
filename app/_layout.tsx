@@ -21,14 +21,16 @@ function RootLayoutNav() {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(tabs)';
+    const inProtectedRoute = segments[0] === 'profile' || segments[0] === 'leaderboard';
 
-    if (!user && inAuthGroup) {
-      // Redirect to login if not authenticated
+
+    if (!user && (inAuthGroup || inProtectedRoute)) {
+      // Redirect to login if not authenticated and trying to access protected routes  
       router.replace('/login');
-    } else if (user && !inAuthGroup) {
-      // Redirect to app if authenticated
+    } else if (user && !inAuthGroup && !inProtectedRoute && segments[0] !== 'modal') {
+      // Redirect to app if authenticated and not in tabs, profile, or leaderboard
       router.replace('/(tabs)/map');
-    }
+    } 
   }, [user, loading, segments]);
 
   return (
