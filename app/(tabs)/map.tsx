@@ -1,3 +1,10 @@
+import type { LatLng } from "@/domain/geo/grid";
+import { latLngToCell } from "@/domain/geo/grid";
+import {
+  createInitialTrackingState,
+  handleLocationUpdate,
+  type TrackingState,
+} from "@/domain/tracking/tracker";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
@@ -10,7 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView from "react-native-maps";
+import MapView, { Circle } from "react-native-maps";
 
 export default function MapScreen() {
   // Initial coordinates for Timișoara city center
@@ -21,8 +28,20 @@ export default function MapScreen() {
     longitudeDelta: 0.05,
   });
 
-  // Get user's current location
+  // Starea de tracking (distanță, puncte, celule vizitate)
+  const [trackingState, setTrackingState] = useState<TrackingState>(
+    () => createInitialTrackingState()
+  );
+
+  // Puncte reprezentative pentru celulele vizitate (pt. hartă)
+  const [visitedCellsLocations, setVisitedCellsLocations] = useState<LatLng[]>(
+    []
+  );
+
+  // Get user's current location + urmărim mișcarea
   useEffect(() => {
+    let subscription: any = null;
+
     (async () => {
       // Request location permission
       let { status } = await Location.requestForegroundPermissionsAsync();
@@ -47,7 +66,41 @@ export default function MapScreen() {
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       });
+
+      // Începem să urmărim mișcarea user-ului
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 3000,   // la ~3 secunde
+          distanceInterval: 5,  // sau dacă s-a mișcat > 5m
+        },
+        (loc) => {
+          const newLoc: LatLng = {
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+          };
+
+          setTrackingState((prevState) => {
+            const result = handleLocationUpdate(prevState, newLoc);
+
+            // Dacă a intrat într-o celulă nouă, adăugăm un cerc la poziția utilizatorului
+            if (result.newCellVisited) {
+              setVisitedCellsLocations((prev) => [...prev, newLoc]);
+            }
+
+            console.log("Total points:", result.state.points);
+            return result.state;
+          });
+        }
+      );
     })();
+
+    // cleanup când se închide ecranul
+    return () => {
+      if (subscription) {
+        subscription.remove();
+      }
+    };
   }, []);
 
   // Custom map style - hides POIs, businesses, labels, etc.
@@ -74,7 +127,6 @@ export default function MapScreen() {
 
   const handleCameraPress = async () => {
     try {
-      // Request camera permissions
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
       if (status !== "granted") {
@@ -86,7 +138,6 @@ export default function MapScreen() {
         return;
       }
 
-      // Launch camera
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
@@ -98,15 +149,11 @@ export default function MapScreen() {
         const photo = result.assets[0];
         console.log("Photo captured:", photo.uri);
 
-        // Show success message
         Alert.alert(
           "Photo Captured!",
           "Your photo has been saved successfully.",
           [{ text: "OK" }]
         );
-
-        // TODO: Save photo to backend or local storage
-        // You can add navigation to a screen to display/edit the photo
       }
     } catch (error) {
       console.error("Error launching camera:", error);
@@ -114,6 +161,32 @@ export default function MapScreen() {
         { text: "OK" },
       ]);
     }
+  };
+
+  const handleMapPress = (event: any) => {
+    const { latitude, longitude } = event.nativeEvent.coordinate;
+
+    const loc: LatLng = { lat: latitude, lng: longitude };
+    const cellId = latLngToCell(loc);
+
+    console.log("Clicked cell:", cellId);
+
+    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
+
+    // // 1) actualizăm trackingState (pentru logică)
+    // setTrackingState((prev) => {
+    //   const newState: TrackingState = {
+    //     ...prev,
+    //     visitedCells: new Set(prev.visitedCells),
+    //   };
+    //   newState.visitedCells.add(cellId);
+    //   return newState;
+    // });
+
+    // // 2) punem cerc exact la locul apăsat (debug frumos)
+    // setVisitedCellsLocations((prev) => [...prev, loc]);
+
+    // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
   };
 
   const handleProfilePress = () => {
@@ -126,7 +199,6 @@ export default function MapScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Google Map */}
       <MapView
         style={styles.map}
         region={region}
@@ -139,7 +211,21 @@ export default function MapScreen() {
         showsTraffic={false}
         showsIndoors={false}
         toolbarEnabled={false}
-      />
+        onPress={handleMapPress}
+      >
+        {visitedCellsLocations.map((loc, index) => (
+          <Circle
+            key={index}
+            center={{
+              latitude: loc.lat,
+              longitude: loc.lng,
+            }}
+            radius={35}
+            strokeWidth={0}
+            fillColor="rgba(0, 255, 0, 0.45)"
+          />
+        ))}
+      </MapView>
 
       {/* Top Left - Leaderboard Button */}
       <TouchableOpacity
@@ -159,7 +245,7 @@ export default function MapScreen() {
         <Ionicons name="person" size={24} color="#3e5abcff" />
       </TouchableOpacity>
 
-      {/* Bottom Center - Camera Button (replaces QR code) */}
+      {/* Bottom Center - Camera Button */}
       <TouchableOpacity
         style={styles.cameraButton}
         onPress={handleCameraPress}

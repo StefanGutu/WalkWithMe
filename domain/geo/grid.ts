@@ -41,3 +41,48 @@ export function latLngToCell(location: LatLng): CellId {
   // construim un id simplu de forma "x_y"
   return `${xIndex}_${yIndex}`;
 }
+
+// Transformă o poziție (x, y în metri față de ORIGIN) în lat/lng
+function metersToLatLng(xMeters: number, yMeters: number): LatLng {
+  const dLat = yMeters / METERS_PER_DEG_LAT;
+  const mPerDegLng = metersPerDegLng(ORIGIN.lat);
+  const dLng = xMeters / mPerDegLng;
+
+  return {
+    lat: ORIGIN.lat + dLat,
+    lng: ORIGIN.lng + dLng,
+  };
+}
+
+// Centrul geografic al unei celule (pentru desenare sau debugging)
+export function cellCenter(cellId: CellId): LatLng {
+  const [xStr, yStr] = cellId.split("_");
+  const xIndex = parseInt(xStr, 10);
+  const yIndex = parseInt(yStr, 10);
+
+  const xCenterMeters = (xIndex + 0.5) * CELL_SIZE_METERS;
+  const yCenterMeters = (yIndex + 0.5) * CELL_SIZE_METERS;
+
+  return metersToLatLng(xCenterMeters, yCenterMeters);
+}
+
+// Colțurile unui pătrat 50x50m pentru o celulă (NW, NE, SE, SW)
+export function cellToPolygon(cellId: CellId): LatLng[] {
+  const [xStr, yStr] = cellId.split("_");
+  const xIndex = parseInt(xStr, 10);
+  const yIndex = parseInt(yStr, 10);
+
+  const half = CELL_SIZE_METERS / 2;
+
+  const xCenter = (xIndex + 0.5) * CELL_SIZE_METERS;
+  const yCenter = (yIndex + 0.5) * CELL_SIZE_METERS;
+
+  const cornersMeters = [
+    { x: xCenter - half, y: yCenter + half }, // NW
+    { x: xCenter + half, y: yCenter + half }, // NE
+    { x: xCenter + half, y: yCenter - half }, // SE
+    { x: xCenter - half, y: yCenter - half }, // SW
+  ];
+
+  return cornersMeters.map((p) => metersToLatLng(p.x, p.y));
+}
