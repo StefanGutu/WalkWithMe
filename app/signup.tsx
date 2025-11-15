@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +7,13 @@ import { Button } from '@/components/auth/Button';
 import { validateEmail, validatePassword, validateName, validatePasswordMatch } from '@/utils/validation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
+
+interface PasswordRequirements {
+  minLength: boolean;
+  hasUppercase: boolean;
+  hasLowercase: boolean;
+  hasNumber: boolean;
+}
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -26,6 +33,23 @@ export default function SignupScreen() {
     confirmPassword?: string;
   }>({});
   const [loading, setLoading] = useState(false);
+  const [passwordRequirements, setPasswordRequirements] = useState<PasswordRequirements>({
+    minLength: false,
+    hasUppercase: false,
+    hasLowercase: false,
+    hasNumber: false,
+  });
+
+  // Check password requirements in real-time
+  useEffect(() => {
+    const password = formData.password;
+    setPasswordRequirements({
+      minLength: password.length >= 8,
+      hasUppercase: /[A-Z]/.test(password),
+      hasLowercase: /[a-z]/.test(password),
+      hasNumber: /[0-9]/.test(password),
+    });
+  }, [formData.password]);
 
   const updateField = (field: keyof typeof formData) => (value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -141,17 +165,29 @@ export default function SignupScreen() {
             <Text style={[styles.requirementsTitle, { color: colors.icon }]}>
               Password must contain:
             </Text>
-            <Text style={[styles.requirementItem, { color: colors.icon }]}>
-              • At least 8 characters
+            <Text style={[
+              styles.requirementItem,
+              { color: passwordRequirements.minLength ? '#369f65ff' : colors.icon }
+            ]}>
+              {passwordRequirements.minLength ? '✓' : '•'} At least 8 characters
             </Text>
-            <Text style={[styles.requirementItem, { color: colors.icon }]}>
-              • One uppercase letter
+            <Text style={[
+              styles.requirementItem,
+              { color: passwordRequirements.hasUppercase ? '#369f65ff' : colors.icon }
+            ]}>
+              {passwordRequirements.hasUppercase ? '✓' : '•'} One uppercase letter
             </Text>
-            <Text style={[styles.requirementItem, { color: colors.icon }]}>
-              • One lowercase letter
+            <Text style={[
+              styles.requirementItem,
+              { color: passwordRequirements.hasLowercase ? '#369f65ff' : colors.icon }
+            ]}>
+              {passwordRequirements.hasLowercase ? '✓' : '•'} One lowercase letter
             </Text>
-            <Text style={[styles.requirementItem, { color: colors.icon }]}>
-              • One number
+            <Text style={[
+              styles.requirementItem,
+              { color: passwordRequirements.hasNumber ? '#369f65ff' : colors.icon }
+            ]}>
+              {passwordRequirements.hasNumber ? '✓' : '•'} One number
             </Text>
           </View>
 
