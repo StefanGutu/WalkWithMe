@@ -198,3 +198,25 @@ export const getUserProfile = async (uid: string): Promise<UserProfile | null> =
 export const getCurrentUser = (): User | null => {
   return auth.currentUser;
 };
+
+/**
+ * Obține top 10 clienți după scor acumulat pentru leaderboard
+ */
+export const getTopClients = async (limit: number = 10): Promise<UserProfile[]> => {
+  try {
+    const { collection, getDocs, query, orderBy, limit: firestoreLimit } = await import('firebase/firestore');
+    const clientsRef = collection(db, 'clients');
+    const q = query(clientsRef, orderBy('accumulatedScore', 'desc'), firestoreLimit(limit));
+    const querySnapshot = await getDocs(q);
+
+    const clients: UserProfile[] = [];
+    querySnapshot.forEach((doc) => {
+      clients.push(doc.data() as UserProfile);
+    });
+
+    return clients;
+  } catch (error) {
+    console.error('Error fetching top clients:', error);
+    return [];
+  }
+};
