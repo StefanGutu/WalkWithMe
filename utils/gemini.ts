@@ -3,6 +3,13 @@
  *
  * Serviciu pentru compararea imaginilor folosind Google Gemini Vision API
  *
+ * OPTIMIZAT PENTRU GEMINI-2.0-FLASH-EXP FREE TIER:
+ * - Elimina validări suplimentare care consumă API requests (analyzeImage, validateImageContent)
+ * - Folosește doar funcția compareImages pentru comparații eficiente
+ * - Rate limiting: 2s între requests pentru a respecta limitele free tier
+ * - Compresie agresivă a imaginilor (512x512, 60% quality) pentru a reduce tokenii
+ * - Prompt concis pentru a reduce consumul de tokeni
+ *
  * Standarde Gemini Vision API:
  * - Formate suportate: JPEG, PNG, WEBP, HEIC, HEIF
  * - Dimensiune maximă request inline: 20MB (text + imagini combinate)
@@ -43,9 +50,9 @@ const imageCache = new Map<string, { data: string; mimeType: string; timestamp: 
 const CACHE_EXPIRY_MS = 5 * 60 * 1000; // 5 minute
 
 // Rate limiting pentru a evita erori 429 (Too Many Requests)
-// CRESCUT pentru a respecta limitele stricte ale Free Tier
+// Optimizat pentru gemini-2.0-flash-exp free tier
 let lastApiCallTime = 0;
-const MIN_DELAY_BETWEEN_CALLS_MS = 5000; // 5 secunde între requests (12 RPM max) - FOARTE CONSERVATIV
+const MIN_DELAY_BETWEEN_CALLS_MS = 2000; // 2 secunde între requests pentru free tier
 
 /**
  * Calculează dimensiunea în MB a unui string base64
@@ -448,10 +455,9 @@ export const compareImages = async (
     console.log('🖼️ [compareImages] Reference image URL:', referenceImageUrl);
     console.log('📝 [compareImages] Quest description:', questDescription);
 
-    // Folosește modelul Gemini 1.5 Flash - are limite MAI MARI decât 2.0-flash-exp
-    // IMPORTANT: gemini-1.5-flash are 15 RPM free tier vs 2 RPM pentru 2.0-flash-exp
-    console.log('🔧 [compareImages] Initializing Gemini 1.5 Flash model...');
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    // Folosește modelul gemini-2.0-flash-exp pentru free tier
+    console.log('🔧 [compareImages] Initializing Gemini 2.0 Flash Exp model...');
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
 
     // Convertește ambele imagini în base64
     console.log('🔄 [compareImages] Converting user image to base64...');
@@ -482,26 +488,12 @@ export const compareImages = async (
       throw new Error(`Imaginile sunt prea mari (${totalSizeMB.toFixed(2)}MB). Limita este ${MAX_INLINE_REQUEST_SIZE_MB}MB.`);
     }
 
-    // Creează prompt-ul optimizat conform best practices Gemini
-    // - Instrucțiuni clare și specifice
-    // - Format structurat pentru răspuns JSON
-    // - Context relevant (quest description)
-    const prompt = `You are an expert image comparison system. Compare these two images to determine if they show the same object, landmark, or subject.
+    // Prompt optimizat pentru a reduce consumul de tokeni
+    const prompt = `Compare these images. Do they show the same: ${questDescription}?
+Accept different angles, lighting, partial views.
 
-Quest Description: ${questDescription}
-
-Analysis Requirements:
-1. Determine if both images contain the same main subject/object described in the quest
-2. Accept different angles, lighting conditions, and partial views as valid matches
-3. Provide a confidence score from 0-100
-4. Give a brief explanation of your reasoning
-
-IMPORTANT: Respond ONLY with this exact JSON format (no additional text):
-{
-  "isMatch": true or false,
-  "confidence": number between 0-100,
-  "reasoning": "brief explanation in English"
-}`;
+Respond with ONLY this JSON (no extra text):
+{"isMatch": boolean, "confidence": 0-100, "reasoning": "brief explanation"}`;
 
     console.log('📤 [compareImages] Sending request to Gemini AI...');
     console.log('📊 [compareImages] Request details:');
@@ -583,111 +575,5 @@ IMPORTANT: Respond ONLY with this exact JSON format (no additional text):
 
     // Eroare generică
     throw new Error('Nu s-au putut compara imaginile. Te rog încearcă din nou.');
-  }
-};
-
-/**
- * Analizează o singură imagine pentru a extrage informații despre obiect/monument
- * Util pentru validarea că imaginea capturată conține conținut relevant
- *
- * Optimizări: caching, validare dimensiune, retry logic
- */
-export const analyzeImage = async (imageUri: string): Promise<string> => {
-  try {
-    console.log('🔍 [analyzeImage] Starting image analysis...');
-    console.log('📸 [analyzeImage] Image URI:', imageUri);
-
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-    const image = await imageToBase64(imageUri);
-
-    console.log('📏 [analyzeImage] Image size:', calculateBase64SizeMB(image.data).toFixed(2), 'MB');
-
-    const prompt = `Describe the main objects, landmarks, or subjects visible in this image.
-Be concise and focus on the most important elements.`;
-
-    const result = await retryWithBackoff(async () => {
-      return await model.generateContent([
-        prompt,
-        {
-          inlineData: {
-            data: image.data,
-            mimeType: image.mimeType,
-          },
-        },
-      ]);
-    }, 3, 1000);
-
-    const response = result.response;
-    const description = response.text();
-
-    console.log('✅ [analyzeImage] Analysis complete');
-    console.log('📄 [analyzeImage] Description:', description);
-
-    return description;
-  } catch (error: any) {
-    console.error('❌ [analyzeImage] Error analyzing image:', error);
-    throw new Error('Nu s-a putut analiza imaginea');
-  }
-};
-
-/**
- * Validează că imaginea utilizatorului conține obiectul așteptat
- * Poate fi folosit înainte de compararea cu imaginile de referință pentru a economisi apeluri API
- *
- * Optimizări: caching, validare dimensiune, retry logic, prompt îmbunătățit
- */
-export const validateImageContent = async (
-  imageUri: string,
-  expectedObject: string
-): Promise<{ isValid: boolean; confidence: number; description: string }> => {
-  try {
-    console.log('🔎 [validateImageContent] Starting content validation...');
-    console.log('📸 [validateImageContent] Image URI:', imageUri);
-    console.log('🎯 [validateImageContent] Expected object:', expectedObject);
-
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-    const image = await imageToBase64(imageUri);
-
-    console.log('📏 [validateImageContent] Image size:', calculateBase64SizeMB(image.data).toFixed(2), 'MB');
-
-    const prompt = `Does this image contain "${expectedObject}"?
-Analyze the image and respond ONLY with this exact JSON format:
-{
-  "isValid": true or false,
-  "confidence": number (0-100),
-  "description": "brief description of what you see"
-}`;
-
-    const result = await retryWithBackoff(async () => {
-      return await model.generateContent([
-        prompt,
-        {
-          inlineData: {
-            data: image.data,
-            mimeType: image.mimeType,
-          },
-        },
-      ]);
-    }, 3, 1000);
-
-    const response = result.response;
-    const text = response.text();
-
-    console.log('📄 [validateImageContent] Response text:', text);
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error('❌ [validateImageContent] Invalid response format - no JSON found');
-      throw new Error('Format de răspuns invalid');
-    }
-
-    const validationResult = JSON.parse(jsonMatch[0]);
-    console.log('✅ [validateImageContent] Validation complete');
-    console.log('📊 [validateImageContent] Result:', validationResult);
-
-    return validationResult;
-  } catch (error: any) {
-    console.error('❌ [validateImageContent] Error validating image content:', error);
-    throw new Error('Nu s-a putut valida imaginea');
   }
 };
