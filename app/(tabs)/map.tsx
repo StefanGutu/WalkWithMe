@@ -1,0 +1,222 @@
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import * as Location from "expo-location";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import MapView from "react-native-maps";
+
+export default function MapScreen() {
+  // Initial coordinates for Timișoara city center
+  const [region, setRegion] = useState({
+    latitude: 45.7537,
+    longitude: 21.2257,
+    latitudeDelta: 0.05,
+    longitudeDelta: 0.05,
+  });
+
+  // Get user's current location
+  useEffect(() => {
+    (async () => {
+      // Request location permission
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        Alert.alert(
+          "Permission denied",
+          "Location permission is required to use this feature"
+        );
+        return;
+      }
+
+      // Get current location
+      let location = await Location.getCurrentPositionAsync({});
+      const currentLocation = {
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      };
+
+      // Update region to user's location
+      setRegion({
+        ...currentLocation,
+        latitudeDelta: 0.01,
+        longitudeDelta: 0.01,
+      });
+    })();
+  }, []);
+
+  // Custom map style - hides POIs, businesses, labels, etc.
+  const customMapStyle = [
+    {
+      featureType: "poi",
+      elementType: "labels",
+      stylers: [{ visibility: "on" }],
+    },
+    {
+      featureType: "poi.business",
+      stylers: [{ visibility: "on" }],
+    },
+    {
+      featureType: "transit",
+      elementType: "labels.icon",
+      stylers: [{ visibility: "on" }],
+    },
+    {
+      featureType: "transit.station",
+      stylers: [{ visibility: "on" }],
+    },
+  ];
+
+  const handleCameraPress = async () => {
+    try {
+      // Request camera permissions
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+
+      if (status !== "granted") {
+        Alert.alert(
+          "Permission Required",
+          "Camera permission is required to take photos.",
+          [{ text: "OK" }]
+        );
+        return;
+      }
+
+      // Launch camera
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const photo = result.assets[0];
+        console.log("Photo captured:", photo.uri);
+
+        // Show success message
+        Alert.alert(
+          "Photo Captured!",
+          "Your photo has been saved successfully.",
+          [{ text: "OK" }]
+        );
+
+        // TODO: Save photo to backend or local storage
+        // You can add navigation to a screen to display/edit the photo
+      }
+    } catch (error) {
+      console.error("Error launching camera:", error);
+      Alert.alert("Error", "Failed to open camera. Please try again.", [
+        { text: "OK" },
+      ]);
+    }
+  };
+
+  const handleProfilePress = () => {
+    router.push("/profile" as any);
+  };
+
+  const handleLeaderboardPress = () => {
+    router.push("/leaderboard" as any);
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Google Map */}
+      <MapView
+        style={styles.map}
+        region={region}
+        customMapStyle={customMapStyle}
+        showsUserLocation={true}
+        showsMyLocationButton={false}
+        showsCompass={false}
+        showsScale={false}
+        showsBuildings={false}
+        showsTraffic={false}
+        showsIndoors={false}
+        toolbarEnabled={false}
+      />
+
+      {/* Top Left - Leaderboard Button */}
+      <TouchableOpacity
+        style={[styles.topButton, styles.topLeftButton]}
+        onPress={handleLeaderboardPress}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="trophy" size={24} color="#3e5abcff" />
+      </TouchableOpacity>
+
+      {/* Top Right - My Account Button */}
+      <TouchableOpacity
+        style={[styles.topButton, styles.topRightButton]}
+        onPress={handleProfilePress}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="person" size={24} color="#3e5abcff" />
+      </TouchableOpacity>
+
+      {/* Bottom Center - Camera Button (replaces QR code) */}
+      <TouchableOpacity
+        style={styles.cameraButton}
+        onPress={handleCameraPress}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="camera" size={55} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  map: {
+    flex: 1,
+  },
+  topButton: {
+    position: "absolute",
+    top: Platform.OS === "ios" ? 60 : 40,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 10,
+  },
+  topLeftButton: {
+    left: 20,
+  },
+  topRightButton: {
+    right: 20,
+  },
+  cameraButton: {
+    position: "absolute",
+    bottom: 50,
+    alignSelf: "center",
+    left: "50%",
+    marginLeft: -38.5,
+    width: 77,
+    height: 77,
+    borderRadius: 38.5,
+    backgroundColor: "#3e5abcff",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 10,
+  },
+});
