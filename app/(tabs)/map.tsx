@@ -42,48 +42,13 @@ import MapView, { Circle, Marker } from "react-native-maps";
 
 type QuestType = "event" | "image";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
   const { user, isProcessingImage, setIsProcessingImage } = useAuth();
 
   // Get tracking state and functions from TrackingContext
-  const { trackingState, visitedCellsLocations, onLocationUpdate } = useTracking();
+  const { trackingState, visitedCellsLocations, onLocationUpdate } =
+    useTracking();
 
   console.log("🚀 [MapScreen] Component rendered/re-rendered");
   console.log(
@@ -135,7 +100,9 @@ export default function MapScreen() {
   const [isEditingQuest, setIsEditingQuest] = useState(false);
   const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
   const [isEditingImageQuest, setIsEditingImageQuest] = useState(false);
-  const [imageQuestToEdit, setImageQuestToEdit] = useState<ImageQuest | null>(null);
+  const [imageQuestToEdit, setImageQuestToEdit] = useState<ImageQuest | null>(
+    null
+  );
 
   // Track which quest locations have been manually dismissed by the user
   const [dismissedQuestLocations, setDismissedQuestLocations] = useState<
@@ -782,7 +749,10 @@ export default function MapScreen() {
               onPress: () => {
                 setImageQuestToEdit(quest);
                 setIsEditingImageQuest(true);
-                setSelectedLocation({ lat: quest.latitude, lng: quest.longitude });
+                setSelectedLocation({
+                  lat: quest.latitude,
+                  lng: quest.longitude,
+                });
                 setShowImageQuestModal(true);
               },
             },
@@ -942,29 +912,6 @@ export default function MapScreen() {
     }
   };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   return (
     <View style={styles.container}>
       <MapView
@@ -981,7 +928,6 @@ export default function MapScreen() {
         toolbarEnabled={false}
         onPress={handleMapPress}
         onPanDrag={() => setShowQuestDialog(false)} // Ascunde dialogul când se mișcă harta
-
         pointerEvents="auto"
       >
         {visitedCellsLocations.map((loc, index) => (
@@ -1000,9 +946,6 @@ export default function MapScreen() {
             fillColor="rgba(0, 255, 0, 0.45)"
           />
         ))}
-
-
-
 
         {/* Quest Markers și Radius Circles */}
         {quests.map((quest) => {
@@ -1096,40 +1039,41 @@ export default function MapScreen() {
         })}
 
         {/* Image Quest Markers - Orange Question Marks (visible for admins, for editing) */}
-        {isAdmin && adminImageQuests.map((quest) => {
-          return (
-            <React.Fragment key={quest.questId}>
-              {/* Radius circle for image quest (only visible in admin mode) */}
-              <Circle
-                center={{
-                  latitude: quest.latitude,
-                  longitude: quest.longitude,
-                }}
-                radius={quest.questRadius}
-                strokeWidth={2}
-                strokeColor="rgba(255, 165, 0, 0.5)"
-                fillColor="rgba(255, 165, 0, 0.1)"
-              />
-              {/* Marker - Orange question mark like photo quests */}
-              <Marker
-                coordinate={{
-                  latitude: quest.latitude,
-                  longitude: quest.longitude,
-                }}
-                onPress={() => handleImageQuestMarkerPress(quest)}
-              >
-                <View
-                  style={[
-                    styles.questMarker,
-                    { backgroundColor: "#FF9800" }, // Orange color
-                  ]}
+        {isAdmin &&
+          adminImageQuests.map((quest) => {
+            return (
+              <React.Fragment key={quest.questId}>
+                {/* Radius circle for image quest (only visible in admin mode) */}
+                <Circle
+                  center={{
+                    latitude: quest.latitude,
+                    longitude: quest.longitude,
+                  }}
+                  radius={quest.questRadius}
+                  strokeWidth={2}
+                  strokeColor="rgba(255, 165, 0, 0.5)"
+                  fillColor="rgba(255, 165, 0, 0.1)"
+                />
+                {/* Marker - Orange question mark like photo quests */}
+                <Marker
+                  coordinate={{
+                    latitude: quest.latitude,
+                    longitude: quest.longitude,
+                  }}
+                  onPress={() => handleImageQuestMarkerPress(quest)}
                 >
-                  <Ionicons name="help" size={28} color="#FFFFFF" />
-                </View>
-              </Marker>
-            </React.Fragment>
-          );
-        })}
+                  <View
+                    style={[
+                      styles.questMarker,
+                      { backgroundColor: "#FF9800" }, // Orange color
+                    ]}
+                  >
+                    <Ionicons name="help" size={28} color="#FFFFFF" />
+                  </View>
+                </Marker>
+              </React.Fragment>
+            );
+          })}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}
@@ -1191,7 +1135,8 @@ export default function MapScreen() {
                 <Text
                   style={[
                     styles.questTypeButtonText,
-                    adminQuestType === "event" && styles.questTypeButtonTextActive,
+                    adminQuestType === "event" &&
+                      styles.questTypeButtonTextActive,
                   ]}
                 >
                   Event
@@ -1212,7 +1157,8 @@ export default function MapScreen() {
                 <Text
                   style={[
                     styles.questTypeButtonText,
-                    adminQuestType === "image" && styles.questTypeButtonTextActive,
+                    adminQuestType === "image" &&
+                      styles.questTypeButtonTextActive,
                   ]}
                 >
                   Image
@@ -1292,7 +1238,9 @@ export default function MapScreen() {
           setIsEditingImageQuest(false);
           setImageQuestToEdit(null);
         }}
-        onSubmit={isEditingImageQuest ? handleImageQuestUpdate : handleImageQuestSubmit}
+        onSubmit={
+          isEditingImageQuest ? handleImageQuestUpdate : handleImageQuestSubmit
+        }
         editMode={isEditingImageQuest}
         existingQuest={
           imageQuestToEdit
@@ -1603,7 +1551,7 @@ const styles = StyleSheet.create({
   },
   questTypeSelector: {
     position: "absolute",
-    bottom: 120,
+    bottom: 130,
     right: 20,
     flexDirection: "row",
     gap: 8,
