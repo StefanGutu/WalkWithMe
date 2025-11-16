@@ -82,24 +82,6 @@ export default function QuestDetailsModal({
                     <Text style={styles.description}>{quest.description}</Text>
                   </View>
                 )}
-
-                {/* Coordinates */}
-                <View style={styles.coordinatesBox}>
-                  <View style={styles.coordinateRow}>
-                    <Ionicons name="location" size={16} color="#666" />
-                    <Text style={styles.coordinateLabel}>Latitude:</Text>
-                    <Text style={styles.coordinateValue}>
-                      {quest.latitude?.toFixed(6) || "N/A"}
-                    </Text>
-                  </View>
-                  <View style={styles.coordinateRow}>
-                    <Ionicons name="location" size={16} color="#666" />
-                    <Text style={styles.coordinateLabel}>Longitude:</Text>
-                    <Text style={styles.coordinateValue}>
-                      {quest.longitude?.toFixed(6) || "N/A"}
-                    </Text>
-                  </View>
-                </View>
               </View>
             </ScrollView>
           </View>
@@ -182,28 +164,5 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: "#333",
     fontWeight: "400",
-  },
-  coordinatesBox: {
-    backgroundColor: "#F8F8F8",
-    borderRadius: 12,
-    padding: 14,
-    gap: 8,
-  },
-  coordinateRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  coordinateLabel: {
-    fontSize: 14,
-    color: "#666",
-    fontWeight: "500",
-    marginLeft: 2,
-  },
-  coordinateValue: {
-    fontSize: 14,
-    color: "#333",
-    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
-    fontWeight: "600",
   },
 });
