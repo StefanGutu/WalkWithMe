@@ -853,21 +853,22 @@ export default function MapScreen() {
     const cellId = latLngToCell(loc);
 
     console.log("Clicked cell:", cellId);
+    onLocationUpdate(loc);
 
     // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
 
-    // // 1) actualizăm trackingState (pentru logică)
-    // setTrackingState((prev) => {
-    //   const newState: TrackingState = {
-    //     ...prev,
-    //     visitedCells: new Set(prev.visitedCells),
-    //   };
-    //   newState.visitedCells.add(cellId);
-    //   return newState;
-    // });
+    // const handleMapPress = (event: any) => {
+    // const { latitude, longitude } = event.nativeEvent.coordinate;
 
-    // // 2) punem cerc exact la locul apăsat (debug frumos)
-    // setVisitedCellsLocations((prev) => [...prev, loc]);
+    // const loc: LatLng = { lat: latitude, lng: longitude };
+    // const cellId = latLngToCell(loc);
+
+    // console.log("Clicked cell:", cellId);
+
+    // // 👇 simulăm o actualizare de locație (debug)
+    // onLocationUpdate(loc);
+  // };
+
 
     // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
   };
