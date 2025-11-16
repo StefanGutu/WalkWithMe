@@ -26,7 +26,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -43,10 +43,6 @@ import MapView, { Circle, Marker } from "react-native-maps";
 type QuestType = "event" | "image";
 
 export default function MapScreen() {
-  // Get quest type from params (passed from admin dashboard)
-  const params = useLocalSearchParams();
-  const initialQuestType = (params.questType as QuestType) || "event";
-
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
   const { user, isProcessingImage, setIsProcessingImage } = useAuth();
 
@@ -83,7 +79,7 @@ export default function MapScreen() {
 
   // Admin state
   const [isAdmin, setIsAdmin] = useState(false);
-  const [adminQuestType, setAdminQuestType] = useState<QuestType>(initialQuestType);
+  const [adminQuestType, setAdminQuestType] = useState<QuestType>("event");
   const [isEditMode, setIsEditMode] = useState(false);
   const [showQuestModal, setShowQuestModal] = useState(false);
   const [showImageQuestModal, setShowImageQuestModal] = useState(false);
@@ -753,6 +749,13 @@ export default function MapScreen() {
             },
           ]
         );
+      } else {
+        // For regular users, show helpful message about the photo quest
+        Alert.alert(
+          "📸 Photo Quest",
+          `${quest.description}\n\nTake a photo of this location or object to earn ${quest.score} points!\n\nUse the camera button at the bottom of the screen when you're nearby.`,
+          [{ text: "Got it!" }]
+        );
       }
     } catch (error) {
       console.error("Error opening image quest options:", error);
@@ -1016,11 +1019,11 @@ export default function MapScreen() {
           );
         })}
 
-        {/* Admin Image Quest Markers - Purple Camera Pins */}
+        {/* Image Quest Markers - Orange Question Marks (visible for admins, for editing) */}
         {isAdmin && adminImageQuests.map((quest) => {
           return (
             <React.Fragment key={quest.questId}>
-              {/* Radius circle for image quest */}
+              {/* Radius circle for image quest (only visible in admin mode) */}
               <Circle
                 center={{
                   latitude: quest.latitude,
@@ -1028,10 +1031,10 @@ export default function MapScreen() {
                 }}
                 radius={quest.questRadius}
                 strokeWidth={2}
-                strokeColor="rgba(156, 39, 176, 0.5)"
-                fillColor="rgba(156, 39, 176, 0.1)"
+                strokeColor="rgba(255, 165, 0, 0.5)"
+                fillColor="rgba(255, 165, 0, 0.1)"
               />
-              {/* Marker */}
+              {/* Marker - Orange question mark like photo quests */}
               <Marker
                 coordinate={{
                   latitude: quest.latitude,
@@ -1039,8 +1042,13 @@ export default function MapScreen() {
                 }}
                 onPress={() => handleImageQuestMarkerPress(quest)}
               >
-                <View style={styles.imageQuestMarker}>
-                  <Ionicons name="camera" size={28} color="#FFFFFF" />
+                <View
+                  style={[
+                    styles.pinContainer,
+                    { backgroundColor: "#FF9800" }, // Orange color
+                  ]}
+                >
+                  <Ionicons name="help" size={32} color="#FFFFFF" />
                 </View>
               </Marker>
             </React.Fragment>

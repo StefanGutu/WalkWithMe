@@ -12,11 +12,8 @@ import {
     View,
 } from "react-native";
 
-type QuestType = "event" | "image";
-
 export default function AdminDashboard() {
   const [isAdmin, setIsAdmin] = useState(false);
-  const [selectedQuestType, setSelectedQuestType] = useState<QuestType>("event");
 
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -32,11 +29,7 @@ export default function AdminDashboard() {
   }, []);
 
   const handleNavigateToMap = () => {
-    // Pass the selected quest type to the map
-    router.push({
-      pathname: "/(tabs)/map",
-      params: { questType: selectedQuestType },
-    });
+    router.push("/(tabs)/map");
   };
 
   const handleLogout = async () => {
@@ -86,62 +79,7 @@ export default function AdminDashboard() {
 
         {/* Quick Actions */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quest Type</Text>
-          
-          {/* Quest Type Selector */}
-          <View style={styles.questTypeContainer}>
-            <TouchableOpacity
-              style={[
-                styles.questTypeButton,
-                selectedQuestType === "event" && styles.questTypeButtonActive,
-              ]}
-              onPress={() => setSelectedQuestType("event")}
-            >
-              <Ionicons 
-                name="location" 
-                size={24} 
-                color={selectedQuestType === "event" ? "#FFFFFF" : "#3e5abcff"} 
-              />
-              <Text style={[
-                styles.questTypeText,
-                selectedQuestType === "event" && styles.questTypeTextActive,
-              ]}>
-                Event Quests
-              </Text>
-              <Text style={[
-                styles.questTypeDescription,
-                selectedQuestType === "event" && styles.questTypeDescriptionActive,
-              ]}>
-                Location-based information
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.questTypeButton,
-                selectedQuestType === "image" && styles.questTypeButtonActive,
-              ]}
-              onPress={() => setSelectedQuestType("image")}
-            >
-              <Ionicons 
-                name="camera" 
-                size={24} 
-                color={selectedQuestType === "image" ? "#FFFFFF" : "#3e5abcff"} 
-              />
-              <Text style={[
-                styles.questTypeText,
-                selectedQuestType === "image" && styles.questTypeTextActive,
-              ]}>
-                Image Quests
-              </Text>
-              <Text style={[
-                styles.questTypeDescription,
-                selectedQuestType === "image" && styles.questTypeDescriptionActive,
-              ]}>
-                AI-powered photo challenges
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
 
           <TouchableOpacity
             style={styles.actionCard}
@@ -152,11 +90,9 @@ export default function AdminDashboard() {
               <Ionicons name="map" size={28} color="#FFFFFF" />
             </View>
             <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>
-                Manage {selectedQuestType === "event" ? "Event" : "Image"} Quests
-              </Text>
+              <Text style={styles.actionTitle}>Manage Quests</Text>
               <Text style={styles.actionDescription}>
-                Go to the map to create, edit, or delete {selectedQuestType} quest locations
+                Go to the map to create, edit, or delete quest locations
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={24} color="#687076" />
