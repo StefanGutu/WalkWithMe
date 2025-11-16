@@ -528,8 +528,7 @@ export default function MapScreen() {
               `🎉 Quest Completat!\n\n` +
                 `"${submissionResult.quest.description}"\n\n` +
                 `Încredere: ${submissionResult.result.confidence}%\n` +
-                `Puncte câștigate: ${submissionResult.pointsEarned}\n\n` +
-                `${submissionResult.result.reasoning}`
+                `Puncte câștigate: ${submissionResult.pointsEarned}\n`
             );
             setShowResultModal(true);
             console.log("✅ Result modal shown (success)");
