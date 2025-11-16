@@ -1,3 +1,4 @@
+import { haversineDistance } from "@/domain/geo/distance";
 import type { LatLng } from "@/domain/geo/grid";
 import { latLngToCell } from "@/domain/geo/grid";
 import {
@@ -62,6 +63,13 @@ export default function MapScreen() {
   const [quests, setQuests] = useState<Array<ImageQuest & { isSolved: boolean }>>([]);
   const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
   const [showQuestDialog, setShowQuestDialog] = useState(false);
+
+  // Helper function pentru a verifica dacă user-ul este în raza quest-ului
+  const isUserInQuestRadius = (questLocation: LatLng, questRadius: number): boolean => {
+    if (!currentLocation) return false;
+    const distance = haversineDistance(currentLocation, questLocation);
+    return distance <= questRadius;
+  };
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -399,43 +407,50 @@ export default function MapScreen() {
         ))}
 
         {/* Quest Markers și Radius Circles */}
-        {quests.map((quest) => (
-          <React.Fragment key={quest.questId}>
-            {/* Cerc pentru raza quest-ului */}
-            <Circle
-              center={{
-                latitude: quest.latitude,
-                longitude: quest.longitude,
-              }}
-              radius={quest.questRadius}
-              strokeWidth={2}
-              strokeColor={quest.isSolved ? "rgba(0, 200, 0, 0.5)" : "rgba(255, 165, 0, 0.5)"}
-              fillColor={quest.isSolved ? "rgba(0, 200, 0, 0.1)" : "rgba(255, 165, 0, 0.1)"}
-            />
-
-            {/* Marker pentru quest */}
-            <Marker
-              coordinate={{
-                latitude: quest.latitude,
-                longitude: quest.longitude,
-              }}
-              onPress={() => {
-                if (quest.isSolved) {
-                  setSelectedQuest(quest);
-                  setShowQuestDialog(true);
-                }
-              }}
-            >
-              <View style={styles.markerContainer}>
-                <Ionicons
-                  name={quest.isSolved ? "checkmark-circle" : "help-circle"}
-                  size={40}
-                  color={quest.isSolved ? "#00C853" : "#FF9800"}
+        {quests.map((quest) => {
+          const questLocation: LatLng = { lat: quest.latitude, lng: quest.longitude };
+          const userInRadius = isUserInQuestRadius(questLocation, quest.questRadius);
+          
+          return (
+            <React.Fragment key={quest.questId}>
+              {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază */}
+              {userInRadius && (
+                <Circle
+                  center={{
+                    latitude: quest.latitude,
+                    longitude: quest.longitude,
+                  }}
+                  radius={quest.questRadius}
+                  strokeWidth={2}
+                  strokeColor={quest.isSolved ? "rgba(0, 200, 0, 0.5)" : "rgba(255, 165, 0, 0.5)"}
+                  fillColor={quest.isSolved ? "rgba(0, 200, 0, 0.1)" : "rgba(255, 165, 0, 0.1)"}
                 />
-              </View>
-            </Marker>
-          </React.Fragment>
-        ))}
+              )}
+
+              {/* Marker pentru quest - PIN mai mare și vizibil */}
+              <Marker
+                coordinate={{
+                  latitude: quest.latitude,
+                  longitude: quest.longitude,
+                }}
+                onPress={() => {
+                  if (quest.isSolved) {
+                    setSelectedQuest(quest);
+                    setShowQuestDialog(true);
+                  }
+                }}
+              >
+                <View style={styles.markerContainer}>
+                  {quest.isSolved ? (
+                    <Ionicons name="checkmark-circle" size={50} color="#00C853" />
+                  ) : (
+                    <Ionicons name="location-sharp" size={50} color="#FF9800" />
+                  )}
+                </View>
+              </Marker>
+            </React.Fragment>
+          );
+        })}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}

@@ -4,23 +4,20 @@
  * Serviciu pentru gestionarea quest-urilor și integrarea cu Firebase și Gemini AI
  */
 
+import { haversineDistance } from '@/domain/geo/distance';
+import type { LatLng } from '@/domain/geo/grid';
+import type { ImageComparisonResult, ImageQuest } from '@/models/ImageQuest';
 import {
+  arrayUnion,
   collection,
   doc,
   getDoc,
   getDocs,
-  query,
-  where,
-  updateDoc,
-  arrayUnion,
   increment,
+  updateDoc
 } from 'firebase/firestore';
-import { ref, getDownloadURL } from 'firebase/storage';
-import { db } from './config';
-import type { ImageQuest, ImageComparisonResult } from '@/models/ImageQuest';
 import { compareImages } from '../gemini';
-import { haversineDistance } from '@/domain/geo/distance';
-import type { LatLng } from '@/domain/geo/grid';
+import { db } from './config';
 
 const IMAGE_QUESTS_COLLECTION = 'imageQuests';
 const CLIENTS_COLLECTION = 'clients';
@@ -181,9 +178,11 @@ export const findMatchingQuest = async (
     console.log('✅ [findMatchingQuest] Solved quest IDs:', solvedQuestIds);
 
     // Filtrează quest-urile deja rezolvate
-    const unsolvedQuests = nearbyQuests.filter(
-      (q) => !solvedQuestIds.includes(parseInt(q.questId))
-    );
+    const unsolvedQuests = nearbyQuests.filter((q) => {
+      const isSolved = solvedQuestIds.includes(q.questId); // Compară ca string
+      console.log(`  Quest ${q.questId}: isSolved=${isSolved}`);
+      return !isSolved;
+    });
     console.log(`🆕 [findMatchingQuest] Unsolved quests: ${unsolvedQuests.length}`);
 
     if (unsolvedQuests.length === 0) {
@@ -288,14 +287,23 @@ export const markQuestAsSolved = async (
   pointsEarned: number = 100
 ): Promise<void> => {
   try {
+    console.log('💾 [markQuestAsSolved] Marking quest as solved...');
+    console.log('👤 [markQuestAsSolved] Client ID:', clientId);
+    console.log('🎯 [markQuestAsSolved] Quest ID:', questId, 'Type:', typeof questId);
+    console.log('💰 [markQuestAsSolved] Points earned:', pointsEarned);
+
     const clientRef = doc(db, CLIENTS_COLLECTION, clientId);
     
+    // Nu mai convertim la parseInt - păstrăm questId ca string
     await updateDoc(clientRef, {
-      imageQuestSolvedIds: arrayUnion(parseInt(questId)),
+      imageQuestSolvedIds: arrayUnion(questId), // Folosește questId direct ca string
       accumulatedScore: increment(pointsEarned),
     });
+
+    console.log('✅ [markQuestAsSolved] Quest successfully marked as solved');
   } catch (error) {
-    console.error('Eroare la marcarea quest-ului ca rezolvat:', error);
+    console.error('❌ [markQuestAsSolved] Eroare la marcarea quest-ului ca rezolvat:', error);
+    console.error('❌ [markQuestAsSolved] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
     throw new Error('Nu s-a putut actualiza statusul quest-ului');
   }
 };
@@ -322,11 +330,17 @@ export const getQuestsWithStatus = async (
       ? (clientDoc.data().imageQuestSolvedIds || [])
       : [];
     console.log('✅ [getQuestsWithStatus] Solved quest IDs:', solvedQuestIds);
+    console.log('🔍 [getQuestsWithStatus] Solved quest IDs types:', solvedQuestIds.map((id: any) => typeof id));
 
-    const questsWithStatus = allQuests.map((quest) => ({
-      ...quest,
-      isSolved: solvedQuestIds.includes(parseInt(quest.questId)),
-    }));
+    const questsWithStatus = allQuests.map((quest) => {
+      // Compară questId ca string (nu mai folosim parseInt)
+      const isSolved = solvedQuestIds.includes(quest.questId);
+      console.log(`  Checking quest ${quest.questId}: isSolved=${isSolved}`);
+      return {
+        ...quest,
+        isSolved,
+      };
+    });
 
     console.log('🎯 [getQuestsWithStatus] Quests with status prepared:', questsWithStatus.length);
     questsWithStatus.forEach((q, index) => {
