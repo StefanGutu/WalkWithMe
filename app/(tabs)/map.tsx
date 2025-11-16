@@ -3,11 +3,6 @@ import QuestDetailsModal from "@/components/quest/QuestDetailsModal";
 import { haversineDistance } from "@/domain/geo/distance";
 import type { LatLng } from "@/domain/geo/grid";
 import { latLngToCell } from "@/domain/geo/grid";
-import {
-  createInitialTrackingState,
-  handleLocationUpdate,
-  type TrackingState,
-} from "@/domain/tracking/tracker";
 import type { ImageQuest } from "@/models/ImageQuest";
 import type { QuestLocation } from "@/models/QuestLocation";
 import { useAuth } from "@/utils/firebase/AuthContext";
@@ -21,6 +16,7 @@ import {
   getActiveQuestLocations,
   updateQuestLocation,
 } from "@/utils/firebase/quests";
+import { useTracking } from "@/utils/tracking/TrackingContext";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
@@ -43,6 +39,9 @@ export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
   const { user, isProcessingImage, setIsProcessingImage } = useAuth();
 
+  // Get tracking state and functions from TrackingContext
+  const { trackingState, visitedCellsLocations, onLocationUpdate } = useTracking();
+
   console.log("🚀 [MapScreen] Component rendered/re-rendered");
   console.log(
     "👤 [MapScreen] Current user:",
@@ -56,16 +55,6 @@ export default function MapScreen() {
     latitudeDelta: 0.05,
     longitudeDelta: 0.05,
   });
-
-  // Starea de tracking (distanță, puncte, celule vizitate)
-  const [trackingState, setTrackingState] = useState<TrackingState>(() =>
-    createInitialTrackingState()
-  );
-
-  // Puncte reprezentative pentru celulele vizitate (pt. hartă)
-  const [visitedCellsLocations, setVisitedCellsLocations] = useState<LatLng[]>(
-    []
-  );
 
   // State pentru locația curentă
   const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
@@ -266,17 +255,8 @@ export default function MapScreen() {
           // Actualizează locația curentă
           setCurrentLocation(newLoc);
 
-          setTrackingState((prevState) => {
-            const result = handleLocationUpdate(prevState, newLoc);
-
-            // Dacă a intrat într-o celulă nouă, adăugăm un cerc la poziția utilizatorului
-            if (result.newCellVisited) {
-              setVisitedCellsLocations((prev) => [...prev, newLoc]);
-            }
-
-            console.log("Total points:", result.state.points);
-            return result.state;
-          });
+          // Use TrackingContext to handle location update
+          onLocationUpdate(newLoc);
         }
       );
     })();
@@ -745,7 +725,7 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={35}
+            radius={50}
             strokeWidth={0}
             fillColor="rgba(0, 255, 0, 0.45)"
           />
