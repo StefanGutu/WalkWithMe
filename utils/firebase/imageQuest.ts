@@ -8,20 +8,159 @@ import { haversineDistance } from '@/domain/geo/distance';
 import type { LatLng } from '@/domain/geo/grid';
 import type { ImageComparisonResult, ImageQuest } from '@/models/ImageQuest';
 import {
+  addDoc,
   arrayUnion,
   collection,
   doc,
   getDoc,
   getDocs,
   increment,
+  Timestamp,
   updateDoc
 } from 'firebase/firestore';
 import { compareImages } from '../gemini';
+import { uploadImageToImgur } from '../imgur/upload';
 import { db } from './config';
 
 const IMAGE_QUESTS_COLLECTION = 'imageQuests';
 const CLIENTS_COLLECTION = 'clients';
 const CONFIDENCE_THRESHOLD = 90; // Nivel minim de încredere pentru a marca quest-ul ca rezolvat (90%)
+
+/**
+ * Creates a new image quest in Firestore
+ * @param questData - Quest data including local image URI
+ * @param orgId - ID of the organizer creating the quest
+ * @returns Created quest ID
+ */
+export async function createImageQuest(
+  questData: {
+    latitude: number;
+    longitude: number;
+    description: string;
+    imageUri: string;
+    score?: number;
+    questRadius?: number;
+  },
+  orgId: string
+): Promise<string> {
+  try {
+    console.log("=== Creating Image Quest ===");
+    console.log("Quest data:", {
+      latitude: questData.latitude,
+      longitude: questData.longitude,
+      description: questData.description,
+      hasImage: !!questData.imageUri,
+      score: questData.score,
+      questRadius: questData.questRadius
+    });
+
+    // Upload image to Imgur
+    console.log("Step 1: Uploading image to Imgur...");
+    const imageUrl = await uploadImageToImgur(questData.imageUri);
+    console.log("Image uploaded successfully to Imgur! URL:", imageUrl);
+
+    // Create quest document
+    console.log("Step 2: Creating Firestore document...");
+    const questDoc = {
+      orgId: orgId,
+      description: questData.description,
+      latitude: questData.latitude,
+      longitude: questData.longitude,
+      imageUrl: imageUrl,
+      referenceImageUrl: imageUrl, // Also store as referenceImageUrl for compatibility
+      score: questData.score || 100, // Default score of 100 points
+      questRadius: questData.questRadius || 100, // Default radius of 100 meters
+      createdAt: Timestamp.now(),
+      isActive: true, // Add isActive flag for soft delete
+    };
+
+    const docRef = await addDoc(collection(db, IMAGE_QUESTS_COLLECTION), questDoc);
+    console.log("Image Quest created successfully! ID:", docRef.id);
+    console.log("=== Image Quest Creation Complete ===");
+
+    return docRef.id;
+  } catch (error: any) {
+    console.error("=== Error Creating Image Quest ===");
+    console.error("Error:", error);
+    console.error("Error message:", error.message);
+    console.error("Error code:", error.code);
+    console.error("Error stack:", error.stack);
+
+    // Re-throw with clearer error message
+    throw new Error(`Failed to create image quest: ${error.message}`);
+  }
+}
+
+/**
+ * Updates an existing image quest
+ * @param questId - ID of the quest to update
+ * @param questData - Updated quest data
+ * @returns void
+ */
+export async function updateImageQuest(
+  questId: string,
+  questData: {
+    description?: string;
+    imageUri?: string;
+    score?: number;
+    questRadius?: number;
+  }
+): Promise<void> {
+  try {
+    console.log("=== Updating Image Quest ===");
+    console.log("Quest ID:", questId);
+    console.log("Update data:", questData);
+
+    const questRef = doc(db, IMAGE_QUESTS_COLLECTION, questId);
+    const updateData: any = {};
+
+    if (questData.description !== undefined) {
+      updateData.description = questData.description;
+    }
+
+    if (questData.score !== undefined) {
+      updateData.score = questData.score;
+    }
+
+    if (questData.questRadius !== undefined) {
+      updateData.questRadius = questData.questRadius;
+    }
+
+    // If new image provided, upload to Imgur
+    if (questData.imageUri) {
+      console.log("Uploading new image to Imgur...");
+      const imageUrl = await uploadImageToImgur(questData.imageUri);
+      updateData.imageUrl = imageUrl;
+      updateData.referenceImageUrl = imageUrl; // Update both for compatibility
+      console.log("New image uploaded:", imageUrl);
+    }
+
+    await updateDoc(questRef, updateData);
+    console.log("Image Quest updated successfully!");
+    console.log("=== Image Quest Update Complete ===");
+  } catch (error) {
+    console.error("Error updating image quest:", error);
+    throw error;
+  }
+}
+
+/**
+ * Deactivates an image quest (soft delete)
+ * @param questId - ID of the quest to deactivate
+ */
+export async function deactivateImageQuest(questId: string): Promise<void> {
+  try {
+    console.log("Deactivating image quest:", questId);
+    const questRef = doc(db, IMAGE_QUESTS_COLLECTION, questId);
+    await updateDoc(questRef, {
+      isActive: false,
+    });
+    console.log("Image Quest deactivated successfully!");
+  } catch (error) {
+    console.error("Error deactivating image quest:", error);
+    throw error;
+  }
+}
 
 /**
  * Obține toate ImageQuests active din Firebase
@@ -37,6 +176,12 @@ export const getAllImageQuests = async (): Promise<ImageQuest[]> => {
     snapshot.forEach((docSnap) => {
       const data = docSnap.data();
       console.log(`📄 [getAllImageQuests] Processing document ID: ${docSnap.id}`, data);
+
+      // Skip inactive quests
+      if (data.isActive === false) {
+        console.log(`⏭️ [getAllImageQuests] Skipping inactive quest ${docSnap.id}`);
+        return;
+      }
 
       const quest = {
         questId: docSnap.id,

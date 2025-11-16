@@ -1,3 +1,4 @@
+import ImageQuestFormModal from "@/components/admin/ImageQuestFormModal";
 import QuestFormModal from "@/components/admin/QuestFormModal";
 import QuestDetailsModal from "@/components/quest/QuestDetailsModal";
 import { haversineDistance } from "@/domain/geo/distance";
@@ -7,8 +8,12 @@ import type { ImageQuest } from "@/models/ImageQuest";
 import type { QuestLocation } from "@/models/QuestLocation";
 import { useAuth } from "@/utils/firebase/AuthContext";
 import {
+  createImageQuest,
+  deactivateImageQuest,
+  getAllImageQuests,
   getQuestsWithStatus,
   submitQuestImage,
+  updateImageQuest,
 } from "@/utils/firebase/imageQuest";
 import {
   createQuestLocation,
@@ -34,6 +39,8 @@ import {
   View,
 } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
+
+type QuestType = "event" | "image";
 
 export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
@@ -72,13 +79,16 @@ export default function MapScreen() {
 
   // Admin state
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminQuestType, setAdminQuestType] = useState<QuestType>("event");
   const [isEditMode, setIsEditMode] = useState(false);
   const [showQuestModal, setShowQuestModal] = useState(false);
+  const [showImageQuestModal, setShowImageQuestModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState<{
     lat: number;
     lng: number;
   } | null>(null);
   const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
+  const [adminImageQuests, setAdminImageQuests] = useState<ImageQuest[]>([]); // Admin view of image quests
 
   // Quest details modal state (for all users)
   const [showQuestDetails, setShowQuestDetails] = useState(false);
@@ -88,6 +98,8 @@ export default function MapScreen() {
   // Edit quest state (admin only)
   const [isEditingQuest, setIsEditingQuest] = useState(false);
   const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
+  const [isEditingImageQuest, setIsEditingImageQuest] = useState(false);
+  const [imageQuestToEdit, setImageQuestToEdit] = useState<ImageQuest | null>(null);
 
   // Track which quest locations have been manually dismissed by the user
   const [dismissedQuestLocations, setDismissedQuestLocations] = useState<
@@ -155,6 +167,16 @@ export default function MapScreen() {
     };
     loadQuestLocations();
   }, []);
+
+  // Load admin image quests (for admin view only)
+  useEffect(() => {
+    const loadAdminImageQuests = async () => {
+      if (!isAdmin) return;
+      const quests = await getAllImageQuests();
+      setAdminImageQuests(quests);
+    };
+    loadAdminImageQuests();
+  }, [isAdmin]);
 
   // Auto-open quest location details when user enters radius
   useEffect(() => {
@@ -512,8 +534,8 @@ export default function MapScreen() {
     Alert.alert(
       isEditMode ? "Edit Mode Disabled" : "Edit Mode Enabled",
       isEditMode
-        ? "You can no longer create quest locations."
-        : "Tap anywhere on the map to create a quest location."
+        ? `You can no longer create ${adminQuestType} quest locations.`
+        : `Tap anywhere on the map to create a ${adminQuestType} quest location.`
     );
   };
 
@@ -534,6 +556,29 @@ export default function MapScreen() {
       setQuestLocations(quests);
     } catch (error) {
       console.error("Error creating quest:", error);
+      throw error;
+    }
+  };
+
+  const handleImageQuestSubmit = async (questData: {
+    latitude: number;
+    longitude: number;
+    description: string;
+    imageUri: string;
+    score: number;
+    questRadius: number;
+  }) => {
+    try {
+      const adminEmail =
+        (await AsyncStorage.getItem("adminEmail")) || "admin@walkwithme.com";
+      // Use adminEmail as orgId for now
+      await createImageQuest(questData, adminEmail);
+
+      // Reload image quests
+      const quests = await getAllImageQuests();
+      setAdminImageQuests(quests);
+    } catch (error) {
+      console.error("Error creating image quest:", error);
       throw error;
     }
   };
@@ -600,7 +645,7 @@ export default function MapScreen() {
 
   const handleDeleteQuest = async (questId: string) => {
     Alert.alert(
-      "Delete Quest",
+      "Delete Event Quest",
       "Are you sure you want to delete this quest location? This action cannot be undone.",
       [
         {
@@ -629,6 +674,93 @@ export default function MapScreen() {
         },
       ]
     );
+  };
+
+  const handleDeleteImageQuest = async (questId: string) => {
+    Alert.alert(
+      "Delete Image Quest",
+      "Are you sure you want to delete this image quest? This action cannot be undone.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deactivateImageQuest(questId);
+              Alert.alert("Success", "Image quest deleted successfully!");
+
+              // Reload image quests
+              const quests = await getAllImageQuests();
+              setAdminImageQuests(quests);
+            } catch (error) {
+              console.error("Error deleting image quest:", error);
+              Alert.alert(
+                "Error",
+                "Failed to delete image quest. Please try again."
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleImageQuestMarkerPress = (quest: ImageQuest) => {
+    try {
+      console.log("Image quest marker pressed:", quest);
+
+      // If admin, show action sheet with edit/delete options
+      if (isAdmin) {
+        Alert.alert(
+          "Image Quest Options",
+          "What would you like to do with this quest?",
+          [
+            {
+              text: "View Details",
+              onPress: () => {
+                Alert.alert(
+                  "Image Quest Details",
+                  `Description: ${quest.description}\n\nScore: ${quest.score} points\n\nRadius: ${quest.questRadius}m`,
+                  [{ text: "OK" }]
+                );
+              },
+            },
+            {
+              text: "Edit Quest",
+              onPress: () => {
+                setImageQuestToEdit(quest);
+                setIsEditingImageQuest(true);
+                setSelectedLocation({ lat: quest.latitude, lng: quest.longitude });
+                setShowImageQuestModal(true);
+              },
+            },
+            {
+              text: "Delete Quest",
+              style: "destructive",
+              onPress: () => handleDeleteImageQuest(quest.questId),
+            },
+            {
+              text: "Cancel",
+              style: "cancel",
+            },
+          ]
+        );
+      } else {
+        // For regular users, show helpful message about the photo quest
+        Alert.alert(
+          "📸 Photo Quest",
+          `${quest.description}\n\nTake a photo of this location or object to earn ${quest.score} points!\n\nUse the camera button at the bottom of the screen when you're nearby.`,
+          [{ text: "Got it!" }]
+        );
+      }
+    } catch (error) {
+      console.error("Error opening image quest options:", error);
+      Alert.alert("Error", "Could not open quest options. Please try again.");
+    }
   };
 
   const handleQuestUpdate = async (questData: {
@@ -666,13 +798,54 @@ export default function MapScreen() {
     }
   };
 
+  const handleImageQuestUpdate = async (questData: {
+    latitude: number;
+    longitude: number;
+    description: string;
+    imageUri: string;
+    score: number;
+    questRadius: number;
+  }) => {
+    if (!imageQuestToEdit) return;
+
+    try {
+      const updateData: any = {
+        description: questData.description,
+        score: questData.score,
+        questRadius: questData.questRadius,
+      };
+
+      // Only include imageUri if it's different from the existing one (new upload)
+      if (questData.imageUri !== imageQuestToEdit.imageUrl) {
+        updateData.imageUri = questData.imageUri;
+      }
+
+      await updateImageQuest(imageQuestToEdit.questId, updateData);
+
+      // Reload image quests
+      const quests = await getAllImageQuests();
+      setAdminImageQuests(quests);
+
+      // Reset edit state
+      setIsEditingImageQuest(false);
+      setImageQuestToEdit(null);
+    } catch (error) {
+      console.error("Error updating image quest:", error);
+      throw error;
+    }
+  };
+
   const handleMapPress = (event: any) => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
 
     // If admin is in edit mode, allow selecting location for quest
     if (isAdmin && isEditMode) {
       setSelectedLocation({ lat: latitude, lng: longitude });
-      setShowQuestModal(true);
+      if (adminQuestType === "event") {
+        setShowQuestModal(true);
+      } else {
+        setShowImageQuestModal(true);
+      }
       return;
     }
 
@@ -845,6 +1018,42 @@ export default function MapScreen() {
             </React.Fragment>
           );
         })}
+
+        {/* Image Quest Markers - Orange Question Marks (visible for admins, for editing) */}
+        {isAdmin && adminImageQuests.map((quest) => {
+          return (
+            <React.Fragment key={quest.questId}>
+              {/* Radius circle for image quest (only visible in admin mode) */}
+              <Circle
+                center={{
+                  latitude: quest.latitude,
+                  longitude: quest.longitude,
+                }}
+                radius={quest.questRadius}
+                strokeWidth={2}
+                strokeColor="rgba(255, 165, 0, 0.5)"
+                fillColor="rgba(255, 165, 0, 0.1)"
+              />
+              {/* Marker - Orange question mark like photo quests */}
+              <Marker
+                coordinate={{
+                  latitude: quest.latitude,
+                  longitude: quest.longitude,
+                }}
+                onPress={() => handleImageQuestMarkerPress(quest)}
+              >
+                <View
+                  style={[
+                    styles.pinContainer,
+                    { backgroundColor: "#FF9800" }, // Orange color
+                  ]}
+                >
+                  <Ionicons name="help" size={32} color="#FFFFFF" />
+                </View>
+              </Marker>
+            </React.Fragment>
+          );
+        })}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}
@@ -887,22 +1096,72 @@ export default function MapScreen() {
 
       {/* Admin Edit Mode Button - Bottom Right */}
       {isAdmin && (
-        <TouchableOpacity
-          style={[
-            styles.editModeButton,
-            isEditMode && styles.editModeButtonActive,
-          ]}
-          onPress={handleToggleEditMode}
-          activeOpacity={0.8}
-          accessible={true}
-          accessibilityLabel="Toggle Edit Mode"
-        >
-          <Ionicons
-            name={isEditMode ? "create" : "create-outline"}
-            size={24}
-            color={isEditMode ? "#FFFFFF" : "#3e5abcff"}
-          />
-        </TouchableOpacity>
+        <>
+          {/* Quest Type Selector */}
+          {isEditMode && (
+            <View style={styles.questTypeSelector}>
+              <TouchableOpacity
+                style={[
+                  styles.questTypeButton,
+                  adminQuestType === "event" && styles.questTypeButtonActive,
+                ]}
+                onPress={() => setAdminQuestType("event")}
+              >
+                <Ionicons
+                  name="location"
+                  size={20}
+                  color={adminQuestType === "event" ? "#FFFFFF" : "#3e5abcff"}
+                />
+                <Text
+                  style={[
+                    styles.questTypeButtonText,
+                    adminQuestType === "event" && styles.questTypeButtonTextActive,
+                  ]}
+                >
+                  Event
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.questTypeButton,
+                  adminQuestType === "image" && styles.questTypeButtonActive,
+                ]}
+                onPress={() => setAdminQuestType("image")}
+              >
+                <Ionicons
+                  name="camera"
+                  size={20}
+                  color={adminQuestType === "image" ? "#FFFFFF" : "#3e5abcff"}
+                />
+                <Text
+                  style={[
+                    styles.questTypeButtonText,
+                    adminQuestType === "image" && styles.questTypeButtonTextActive,
+                  ]}
+                >
+                  Image
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={[
+              styles.editModeButton,
+              isEditMode && styles.editModeButtonActive,
+            ]}
+            onPress={handleToggleEditMode}
+            activeOpacity={0.8}
+            accessible={true}
+            accessibilityLabel="Toggle Edit Mode"
+          >
+            <Ionicons
+              name={isEditMode ? "create" : "create-outline"}
+              size={24}
+              color={isEditMode ? "#FFFFFF" : "#3e5abcff"}
+            />
+          </TouchableOpacity>
+        </>
       )}
 
       {/* Quest Form Modal - Create or Edit */}
@@ -933,6 +1192,40 @@ export default function MapScreen() {
                 title: questToEdit.title,
                 description: questToEdit.description,
                 imageUrl: questToEdit.imageUrl,
+              }
+            : null
+        }
+      />
+
+      {/* Image Quest Form Modal - Create or Edit */}
+      <ImageQuestFormModal
+        visible={showImageQuestModal}
+        latitude={
+          isEditingImageQuest && imageQuestToEdit
+            ? imageQuestToEdit.latitude
+            : selectedLocation?.lat || 0
+        }
+        longitude={
+          isEditingImageQuest && imageQuestToEdit
+            ? imageQuestToEdit.longitude
+            : selectedLocation?.lng || 0
+        }
+        onClose={() => {
+          setShowImageQuestModal(false);
+          setSelectedLocation(null);
+          setIsEditingImageQuest(false);
+          setImageQuestToEdit(null);
+        }}
+        onSubmit={isEditingImageQuest ? handleImageQuestUpdate : handleImageQuestSubmit}
+        editMode={isEditingImageQuest}
+        existingQuest={
+          imageQuestToEdit
+            ? {
+                id: imageQuestToEdit.questId,
+                description: imageQuestToEdit.description,
+                imageUrl: imageQuestToEdit.imageUrl || "",
+                score: imageQuestToEdit.score,
+                questRadius: imageQuestToEdit.questRadius,
               }
             : null
         }
@@ -1213,5 +1506,56 @@ const styles = StyleSheet.create({
   },
   questMarkerActive: {
     backgroundColor: "#FFA500", // Orange color when in radius
+  },
+  imageQuestMarker: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#9C27B0", // Purple color for image quests
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  questTypeSelector: {
+    position: "absolute",
+    bottom: 120,
+    right: 20,
+    flexDirection: "row",
+    gap: 8,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 28,
+    padding: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 10,
+  },
+  questTypeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 24,
+    backgroundColor: "transparent",
+  },
+  questTypeButtonActive: {
+    backgroundColor: "#3e5abcff",
+  },
+  questTypeButtonText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#3e5abcff",
+  },
+  questTypeButtonTextActive: {
+    color: "#FFFFFF",
   },
 });

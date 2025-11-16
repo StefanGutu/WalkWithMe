@@ -1,16 +1,16 @@
-import React, { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Alert,
-  Platform,
-} from "react-native";
-import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
+import React, { useEffect, useState } from "react";
+import {
+    Alert,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
 
 export default function AdminDashboard() {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -90,7 +90,7 @@ export default function AdminDashboard() {
               <Ionicons name="map" size={28} color="#FFFFFF" />
             </View>
             <View style={styles.actionContent}>
-              <Text style={styles.actionTitle}>Manage Quest Locations</Text>
+              <Text style={styles.actionTitle}>Manage Quests</Text>
               <Text style={styles.actionDescription}>
                 Go to the map to create, edit, or delete quest locations
               </Text>
@@ -332,5 +332,46 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#333333",
     marginLeft: 12,
+  },
+  questTypeContainer: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 16,
+  },
+  questTypeButton: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 16,
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#E0E0E0",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  questTypeButtonActive: {
+    backgroundColor: "#3e5abcff",
+    borderColor: "#3e5abcff",
+  },
+  questTypeText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#333333",
+    marginTop: 8,
+  },
+  questTypeTextActive: {
+    color: "#FFFFFF",
+  },
+  questTypeDescription: {
+    fontSize: 12,
+    color: "#666666",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  questTypeDescriptionActive: {
+    color: "#E0E0E0",
   },
 });
