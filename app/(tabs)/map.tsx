@@ -15,6 +15,7 @@ import * as Location from "expo-location";
 import { router } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Modal,
   Platform,
@@ -513,8 +514,13 @@ export default function MapScreen() {
         activeOpacity={0.8}
         accessible={true}
         accessibilityLabel="Camera"
+        disabled={isProcessingImage}
       >
-        <Ionicons name="camera" size={55} color="#FFFFFF" />
+        {isProcessingImage ? (
+          <ActivityIndicator size="large" color="#FFFFFF" />
+        ) : (
+          <Ionicons name="camera" size={55} color="#FFFFFF" />
+        )}
       </TouchableOpacity>
 
       {/* Quest Dialog - afișat deasupra marker-ului când quest-ul este solved */}
