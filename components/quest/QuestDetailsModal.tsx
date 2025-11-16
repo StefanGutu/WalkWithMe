@@ -1,21 +1,21 @@
+import type { QuestLocation } from "@/models/QuestLocation";
+import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
-  Modal,
-  View,
-  Text,
-  Image,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
   Dimensions,
-  Platform,
+  Image,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import type { QuestLocation } from "@/models/QuestLocation";
 
 interface QuestDetailsModalProps {
   visible: boolean;
   quest: QuestLocation | null;
+  isActivated?: boolean;
   onClose: () => void;
 }
 
@@ -24,6 +24,7 @@ const { width } = Dimensions.get("window");
 export default function QuestDetailsModal({
   visible,
   quest,
+  isActivated = false,
   onClose,
 }: QuestDetailsModalProps) {
   if (!quest) return null;
@@ -69,8 +70,12 @@ export default function QuestDetailsModal({
                 ) : (
                   <View style={[styles.image, { backgroundColor: "#F0F0F0" }]} />
                 )}
-                <View style={styles.badge}>
-                  <Ionicons name="help" size={20} color="#FFFFFF" />
+                <View style={[styles.badge, isActivated && styles.badgeActivated]}>
+                  <Ionicons
+                    name={isActivated ? "alert" : "help"}
+                    size={20}
+                    color="#FFFFFF"
+                  />
                 </View>
               </View>
 
@@ -152,6 +157,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 4,
+  },
+  badgeActivated: {
+    backgroundColor: "#FFA500", // Orange color when activated
   },
   content: {
     padding: 20,

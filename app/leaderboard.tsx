@@ -1,17 +1,17 @@
+import { getTopClients } from "@/utils/firebase/auth";
+import { useAuth } from "@/utils/firebase/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  ActivityIndicator,
 } from "react-native";
-import { getTopClients, UserProfile } from "@/utils/firebase/auth";
-import { useAuth } from "@/utils/firebase/AuthContext";
 
 interface LeaderboardUser {
   clientId: string;
@@ -56,7 +56,7 @@ export default function LeaderboardScreen() {
       case 3:
         return "#CD7F32"; // Bronze
       default:
-        return "#059669"; // Default green
+        return "#3e5abcff"; // Default blue
     }
   };
 
@@ -76,13 +76,13 @@ export default function LeaderboardScreen() {
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Ionicons name="arrow-back" size={24} color="#064E3B" />
+            <Ionicons name="arrow-back" size={24} color="#3e5abcff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Leaderboard</Text>
           <View style={styles.headerSpacer} />
         </View>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#3e5abcff" />
           <Text style={styles.loadingText}>Loading leaderboard...</Text>
         </View>
       </View>
@@ -98,7 +98,7 @@ export default function LeaderboardScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color="#064E3B" />
+          <Ionicons name="arrow-back" size={24} color="#3e5abcff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Leaderboard</Text>
         <View style={styles.headerSpacer} />
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#064E3B",
+    color: "#3e5abcff",
   },
   headerSpacer: {
     width: 40,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   },
   firstPlace: {
     height: 120,
-    backgroundColor: "#D1FAE5",
+    backgroundColor: "#E0E7FF",
   },
   secondPlace: {
     height: 100,
@@ -299,17 +299,17 @@ const styles = StyleSheet.create({
   },
   thirdPlace: {
     height: 80,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: "#E0E7FF",
   },
   podiumName: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#064E3B",
+    color: "#3e5abcff",
     marginBottom: 4,
   },
   podiumPoints: {
     fontSize: 12,
-    color: "#059669",
+    color: "#3e5abcff",
     fontWeight: "600",
   },
   podiumLabel: {
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   listHeaderText: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#064E3B",
+    color: "#3e5abcff",
   },
   listItem: {
     flexDirection: "row",
@@ -344,9 +344,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   currentUserItem: {
-    backgroundColor: "#D1FAE5",
+    backgroundColor: "#E0E7FF",
     borderWidth: 2,
-    borderColor: "#059669",
+    borderColor: "#3e5abcff",
   },
   rankBadge: {
     width: 50,
@@ -365,10 +365,10 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#064E3B",
+    color: "#3e5abcff",
   },
   currentUserName: {
-    color: "#059669",
+    color: "#3e5abcff",
     fontWeight: "bold",
   },
   emptyContainer: {
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   scoreText: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#059669",
+    color: "#3e5abcff",
   },
   scoreLabel: {
     fontSize: 10,

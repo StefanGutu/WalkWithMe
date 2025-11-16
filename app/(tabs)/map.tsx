@@ -94,6 +94,11 @@ export default function MapScreen() {
     Set<string>
   >(new Set());
 
+  // Track which quest locations have been activated (entered radius at least once)
+  const [activatedQuestLocations, setActivatedQuestLocations] = useState<
+    Set<string>
+  >(new Set());
+
   // Memoize quest radius checks pentru a preveni flickering-ul
   // Aceasta se recalculează doar când se schimbă currentLocation sau quests
   const questsInRadius = useMemo(() => {
@@ -154,6 +159,21 @@ export default function MapScreen() {
   // Auto-open quest location details when user enters radius
   useEffect(() => {
     if (!currentLocation || questLocations.length === 0) return;
+
+    // Track quest locations that have entered radius (for persistent orange pins)
+    setActivatedQuestLocations((prev) => {
+      const newSet = new Set(prev);
+      let hasChanges = false;
+
+      questLocationsInRadius.forEach((questId) => {
+        if (!prev.has(questId)) {
+          newSet.add(questId);
+          hasChanges = true;
+        }
+      });
+
+      return hasChanges ? newSet : prev;
+    });
 
     // Clean up dismissed quest locations - remove any that are no longer in radius
     // This allows quest to auto-open again if user leaves and returns
@@ -737,8 +757,8 @@ export default function MapScreen() {
 
           return (
             <React.Fragment key={quest.questId}>
-              {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază */}
-              {userInRadius && (
+              {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază și quest-ul NU este rezolvat */}
+              {userInRadius && !quest.isSolved && (
                 <Circle
                   center={{
                     latitude: quest.latitude,
@@ -746,16 +766,8 @@ export default function MapScreen() {
                   }}
                   radius={quest.questRadius}
                   strokeWidth={2}
-                  strokeColor={
-                    quest.isSolved
-                      ? "rgba(0, 200, 0, 0.5)"
-                      : "rgba(255, 165, 0, 0.5)"
-                  }
-                  fillColor={
-                    quest.isSolved
-                      ? "rgba(0, 200, 0, 0.1)"
-                      : "rgba(255, 165, 0, 0.1)"
-                  }
+                  strokeColor="rgba(255, 165, 0, 0.5)"
+                  fillColor="rgba(255, 165, 0, 0.1)"
                 />
               )}
 
@@ -805,23 +817,10 @@ export default function MapScreen() {
         {/* Quest Location Markers - Golden Question Mark/Alert Pins */}
         {questLocations.map((quest) => {
           const inRadius = questLocationsInRadius.has(quest.id);
+          const isActivated = activatedQuestLocations.has(quest.id);
 
           return (
             <React.Fragment key={quest.id}>
-              {/* Radius Circle - visible only when user is in range */}
-              {inRadius && (
-                <Circle
-                  center={{
-                    latitude: quest.latitude,
-                    longitude: quest.longitude,
-                  }}
-                  radius={quest.questRadius}
-                  strokeWidth={2}
-                  strokeColor="rgba(255, 215, 0, 0.6)"
-                  fillColor="rgba(255, 215, 0, 0.15)"
-                />
-              )}
-
               {/* Marker - changes icon when user enters radius */}
               <Marker
                 coordinate={{
@@ -833,11 +832,11 @@ export default function MapScreen() {
                 <View
                   style={[
                     styles.questMarker,
-                    inRadius && styles.questMarkerActive,
+                    isActivated && styles.questMarkerActive,
                   ]}
                 >
                   <Ionicons
-                    name={inRadius ? "alert" : "help"}
+                    name={isActivated ? "alert" : "help"}
                     size={28}
                     color="#FFFFFF"
                   />
@@ -943,6 +942,11 @@ export default function MapScreen() {
       <QuestDetailsModal
         visible={showQuestDetails}
         quest={selectedQuestLocation}
+        isActivated={
+          selectedQuestLocation
+            ? activatedQuestLocations.has(selectedQuestLocation.id)
+            : false
+        }
         onClose={() => {
           // Mark this quest as dismissed so it won't auto-open again
           if (selectedQuestLocation && !isAdmin) {
@@ -1209,6 +1213,5 @@ const styles = StyleSheet.create({
   },
   questMarkerActive: {
     backgroundColor: "#FFA500", // Orange color when in radius
-    transform: [{ scale: 1.1 }], // Slightly larger when active
   },
 });
