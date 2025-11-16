@@ -21,10 +21,13 @@ interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
+  isProcessingImage: boolean;
+  setIsProcessingImage: (isProcessing: boolean) => void;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error?: AuthErrorResponse }>;
   signIn: (email: string, password: string) => Promise<{ error?: AuthErrorResponse }>;
   signOut: () => Promise<{ error?: string }>;
   resetUserPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  refreshUserProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,6 +40,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
 
   useEffect(() => {
     // Ascultă schimbările de autentificare
@@ -87,14 +91,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return await resetPassword(email);
   };
 
+  const refreshUserProfile = async (): Promise<void> => {
+    if (user) {
+      const profile = await getUserProfile(user.uid);
+      setUserProfile(profile);
+    }
+  };
+
   const value: AuthContextType = {
     user,
     userProfile,
     loading,
+    isProcessingImage,
+    setIsProcessingImage,
     signUp,
     signIn,
     signOut,
     resetUserPassword,
+    refreshUserProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

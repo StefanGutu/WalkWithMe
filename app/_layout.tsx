@@ -18,7 +18,7 @@ export const unstable_settings = {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { user, loading } = useAuth();
+  const { user, loading, isProcessingImage } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
@@ -49,7 +49,7 @@ function RootLayoutNav() {
       segments,
       inAdminRoute,
       inAuthGroup,
-      inProtectedRoute
+      inProtectedRoute,
     });
 
     // Admin poate accesa orice rută (tabs, profile, leaderboard, admin)
@@ -60,7 +60,9 @@ function RootLayoutNav() {
 
     // Non-admin trying to access admin routes - redirect to login
     if (!isAdmin && inAdminRoute) {
-      console.log("Non-admin trying to access admin route - redirecting to login");
+      console.log(
+        "Non-admin trying to access admin route - redirecting to login"
+      );
       router.replace("/login");
       return;
     }
@@ -80,7 +82,7 @@ function RootLayoutNav() {
       console.log("Authenticated user on login page - redirecting to map");
       router.replace("/(tabs)/map");
     }
-  }, [user, loading, segments, isAdmin, adminCheckDone]);
+  }, [user, loading, segments, isAdmin, adminCheckDone, isProcessingImage]);
 
   return (
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
