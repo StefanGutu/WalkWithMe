@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -10,17 +10,30 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '@/utils/firebase/AuthContext';
 
 export default function ProfileScreen() {
-  // Mock user data - this will be replaced with actual user data from authentication
-  const [userData, setUserData] = useState({
-    name: 'User Name',
-    email: 'user@example.com',
-    totalWalks: 42,
-    totalDistance: '125.5 km',
-    totalTime: '32 hours',
-    rank: 15,
-  });
+  const { signOut, user, userProfile } = useAuth();
+
+  // Calculate total distance from mapGridIds (each grid cell = 25m)
+  const calculateTotalDistance = (gridIds: number[]): string => {
+    const totalMeters = gridIds.length * 25;
+    if (totalMeters < 1000) {
+      return `${totalMeters} m`;
+    }
+    return `${(totalMeters / 1000).toFixed(1)} km`;
+  };
+
+  // User data from backend
+  const userData = {
+    name: userProfile?.name || user?.displayName || 'User Name',
+    email: userProfile?.email || user?.email || 'user@example.com',
+    score: userProfile?.accumulatedScore || 0,
+    totalDistance: userProfile?.mapGridIds
+      ? calculateTotalDistance(userProfile.mapGridIds)
+      : '0 m',
+    rank: 0, // Not implemented yet
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -34,9 +47,11 @@ export default function ProfileScreen() {
         {
           text: 'Logout',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
+            // Logout using AuthContext
+            await signOut();
             // Navigate back to login screen
-            router.replace('/login' as any);
+            router.replace('/login');
           },
         },
       ]
@@ -89,27 +104,21 @@ export default function ProfileScreen() {
 
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <Ionicons name="footsteps" size={32} color="#059669" />
-              <Text style={styles.statValue}>{userData.totalWalks}</Text>
-              <Text style={styles.statLabel}>Total Walks</Text>
+              <Ionicons name="trophy" size={32} color="#059669" />
+              <Text style={styles.statValue}>{userData.score}</Text>
+              <Text style={styles.statLabel}>Score</Text>
             </View>
 
             <View style={styles.statCard}>
               <Ionicons name="navigate" size={32} color="#059669" />
               <Text style={styles.statValue}>{userData.totalDistance}</Text>
-              <Text style={styles.statLabel}>Distance</Text>
+              <Text style={styles.statLabel}>Total Distance</Text>
             </View>
 
             <View style={styles.statCard}>
-              <Ionicons name="time" size={32} color="#059669" />
-              <Text style={styles.statValue}>{userData.totalTime}</Text>
-              <Text style={styles.statLabel}>Total Time</Text>
-            </View>
-
-            <View style={styles.statCard}>
-              <Ionicons name="trophy" size={32} color="#059669" />
+              <Ionicons name="podium" size={32} color="#059669" />
               <Text style={styles.statValue}>#{userData.rank}</Text>
-              <Text style={styles.statLabel}>Rank</Text>
+              <Text style={styles.statLabel}>Scoreboard Rank</Text>
             </View>
           </View>
         </View>

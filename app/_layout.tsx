@@ -3,7 +3,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
-
+import { TrackingProvider } from "@/utils/tracking/TrackingContext";
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useAuth } from '@/utils/firebase/AuthContext';
 
@@ -21,19 +21,19 @@ function RootLayoutNav() {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(tabs)';
+    const inProtectedRoute =
+      segments[0] === 'profile' || segments[0] === 'leaderboard';
 
-    // IMPORTANT: Prevent logout redirect during image processing
-    // This fixes the issue where users are logged out after taking a photo
-    if (!user && inAuthGroup) {
-      // Don't redirect to login if we're processing an image
-      if (isProcessingImage) {
-        console.log('⏸️ [RootLayoutNav] Skipping logout redirect - image processing in progress');
-        return;
-      }
-      // Redirect to login if not authenticated
+    if (!user && (inAuthGroup || inProtectedRoute)) {
+      // Redirect to login if not authenticated and trying to access protected routes
       router.replace('/login');
-    } else if (user && !inAuthGroup) {
-      // Redirect to app if authenticated
+    } else if (
+      user &&
+      !inAuthGroup &&
+      !inProtectedRoute &&
+      segments[0] !== 'modal'
+    ) {
+      // Redirect to app if authenticated and not in tabs, profile, or leaderboard
       router.replace('/(tabs)/map');
     }
   }, [user, loading, segments, isProcessingImage]);
@@ -46,7 +46,10 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen
+          name="modal"
+          options={{ presentation: 'modal', title: 'Modal' }}
+        />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
@@ -56,7 +59,9 @@ function RootLayoutNav() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootLayoutNav />
+      <TrackingProvider>
+        <RootLayoutNav />
+      </TrackingProvider>
     </AuthProvider>
   );
 }
