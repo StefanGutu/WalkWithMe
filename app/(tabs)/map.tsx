@@ -757,8 +757,8 @@ export default function MapScreen() {
 
           return (
             <React.Fragment key={quest.questId}>
-              {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază */}
-              {userInRadius && (
+              {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază și quest-ul NU este rezolvat */}
+              {userInRadius && !quest.isSolved && (
                 <Circle
                   center={{
                     latitude: quest.latitude,
@@ -766,16 +766,8 @@ export default function MapScreen() {
                   }}
                   radius={quest.questRadius}
                   strokeWidth={2}
-                  strokeColor={
-                    quest.isSolved
-                      ? "rgba(0, 200, 0, 0.5)"
-                      : "rgba(255, 165, 0, 0.5)"
-                  }
-                  fillColor={
-                    quest.isSolved
-                      ? "rgba(0, 200, 0, 0.1)"
-                      : "rgba(255, 165, 0, 0.1)"
-                  }
+                  strokeColor="rgba(255, 165, 0, 0.5)"
+                  fillColor="rgba(255, 165, 0, 0.1)"
                 />
               )}
 
