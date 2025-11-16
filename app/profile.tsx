@@ -1,24 +1,51 @@
-import React, { useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  Alert,
-} from 'react-native';
-import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/utils/firebase/AuthContext';
+import { getUserRank } from '@/utils/firebase/auth';
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Alert,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from 'react-native';
 
 export default function ProfileScreen() {
   const { signOut, user, userProfile, refreshUserProfile } = useAuth();
+  const [userRank, setUserRank] = useState<number>(0);
+  const [loadingRank, setLoadingRank] = useState<boolean>(true);
 
   // Refresh user profile when screen opens
   useEffect(() => {
     refreshUserProfile();
   }, []);
+
+  // Fetch user rank
+  useEffect(() => {
+    const fetchRank = async () => {
+      if (!user?.uid) {
+        setLoadingRank(false);
+        return;
+      }
+      
+      setLoadingRank(true);
+      try {
+        const rank = await getUserRank(user.uid);
+        setUserRank(rank);
+      } catch (error) {
+        console.error('Error fetching user rank:', error);
+        setUserRank(0);
+      } finally {
+        setLoadingRank(false);
+      }
+    };
+
+    fetchRank();
+  }, [user, userProfile?.accumulatedScore]); // Re-fetch when score changes
 
   // Calculate total distance from mapGridIds (each grid cell = 25m)
   const calculateTotalDistance = (gridIds: number[]): string => {
@@ -37,7 +64,7 @@ export default function ProfileScreen() {
     totalDistance: userProfile?.mapGridIds
       ? calculateTotalDistance(userProfile.mapGridIds)
       : '0 m',
-    rank: 0, // Not implemented yet
+    rank: userRank,
   };
 
   const handleLogout = () => {
@@ -122,7 +149,11 @@ export default function ProfileScreen() {
 
             <View style={styles.statCard}>
               <Ionicons name="podium" size={32} color="#059669" />
-              <Text style={styles.statValue}>#{userData.rank}</Text>
+              {loadingRank ? (
+                <ActivityIndicator size="small" color="#059669" style={{ marginVertical: 8 }} />
+              ) : (
+                <Text style={styles.statValue}>#{userData.rank || '-'}</Text>
+              )}
               <Text style={styles.statLabel}>Scoreboard Rank</Text>
             </View>
           </View>

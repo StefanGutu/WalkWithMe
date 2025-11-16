@@ -4,19 +4,19 @@
  * Serviciu centralizat pentru toate operațiunile de autentificare
  */
 
+import { createClient } from '@/models/Client';
 import {
+  AuthError,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
-  sendPasswordResetEmail,
   updateProfile,
   User,
   UserCredential,
-  AuthError,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db } from './config';
-import { createClient } from '@/models/Client';
 
 export interface AuthErrorResponse {
   code: string;
@@ -218,5 +218,38 @@ export const getTopClients = async (limit: number = 10): Promise<UserProfile[]> 
   } catch (error) {
     console.error('Error fetching top clients:', error);
     return [];
+  }
+};
+
+/**
+ * Obține rankul unui utilizator bazat pe scorul său comparat cu toți ceilalți utilizatori
+ */
+export const getUserRank = async (userId: string): Promise<number> => {
+  try {
+    const { collection, getDocs, query, orderBy, where } = await import('firebase/firestore');
+    const clientsRef = collection(db, 'clients');
+    
+    // Get the user's profile first
+    const userProfile = await getUserProfile(userId);
+    if (!userProfile) {
+      return 0;
+    }
+
+    const userScore = userProfile.accumulatedScore || 0;
+
+    // Count how many users have a higher score
+    const q = query(
+      clientsRef,
+      where('accumulatedScore', '>', userScore),
+      orderBy('accumulatedScore', 'desc')
+    );
+    
+    const querySnapshot = await getDocs(q);
+    
+    // Rank is the number of users with higher score + 1
+    return querySnapshot.size + 1;
+  } catch (error) {
+    console.error('Error fetching user rank:', error);
+    return 0;
   }
 };
