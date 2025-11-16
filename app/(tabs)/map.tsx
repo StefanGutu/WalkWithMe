@@ -147,6 +147,11 @@ export default function MapScreen() {
     Set<string>
   >(new Set());
 
+  // Track which quest locations have already been auto-shown to the user
+  const [autoShownQuestLocations, setAutoShownQuestLocations] = useState<
+    Set<string>
+  >(new Set());
+
   // Memoize quest radius checks pentru a preveni flickering-ul
   // Aceasta se recalculează doar când se schimbă currentLocation sau quests
   const questsInRadius = useMemo(() => {
@@ -218,7 +223,7 @@ export default function MapScreen() {
   useEffect(() => {
     if (!currentLocation || questLocations.length === 0) return;
 
-    // Track quest locations that have entered radius (for persistent orange pins)
+    // Track quest locations that have entered radius (for persistent blue pins)
     setActivatedQuestLocations((prev) => {
       const newSet = new Set(prev);
       let hasChanges = false;
@@ -249,18 +254,26 @@ export default function MapScreen() {
       return hasChanges ? newSet : prev;
     });
 
-    // Find the first quest location in radius that hasn't been dismissed
+    // Find the first quest location in radius that hasn't been auto-shown before
     const questInRange = questLocations.find(
       (quest) =>
         questLocationsInRadius.has(quest.id) &&
-        !dismissedQuestLocations.has(quest.id)
+        !autoShownQuestLocations.has(quest.id)
     );
 
     // Auto-open details if user entered radius and modal is not already open
+    // This will only happen once per quest location
     if (questInRange && !showQuestDetails && !isAdmin) {
       console.log("User entered radius of quest location:", questInRange.id);
       setSelectedQuestLocation(questInRange);
       setShowQuestDetails(true);
+      
+      // Mark this quest location as auto-shown so it doesn't auto-open again
+      setAutoShownQuestLocations((prev) => {
+        const newSet = new Set(prev);
+        newSet.add(questInRange.id);
+        return newSet;
+      });
     }
   }, [
     questLocationsInRadius,
@@ -268,7 +281,7 @@ export default function MapScreen() {
     currentLocation,
     showQuestDetails,
     isAdmin,
-    dismissedQuestLocations,
+    autoShownQuestLocations,
   ]);
 
   // Get user's current location + urmărim mișcarea
@@ -1051,7 +1064,7 @@ export default function MapScreen() {
           );
         })}
 
-        {/* Quest Location Markers - Golden Question Mark/Alert Pins */}
+        {/* Quest Location Markers - Golden Question Mark/Blue Alert Pins */}
         {questLocations.map((quest) => {
           const inRadius = questLocationsInRadius.has(quest.id);
           const isActivated = activatedQuestLocations.has(quest.id);
@@ -1069,7 +1082,7 @@ export default function MapScreen() {
                 <View
                   style={[
                     styles.questMarker,
-                    isActivated && styles.questMarkerActive,
+                    isActivated && styles.questMarkerSolved,
                   ]}
                 >
                   <Ionicons
@@ -1570,6 +1583,9 @@ const styles = StyleSheet.create({
   },
   questMarkerActive: {
     backgroundColor: "#FFA500", // Orange color when in radius
+  },
+  questMarkerSolved: {
+    backgroundColor: "#2196F3", // Blue color when activated/solved
   },
   imageQuestMarker: {
     width: 44,
