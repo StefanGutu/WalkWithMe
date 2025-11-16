@@ -103,7 +103,7 @@ export default function ProfileScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color="#064E3B" />
+          <Ionicons name="arrow-back" size={24} color="#3e5abcff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>My Account</Text>
         <View style={styles.headerSpacer} />
@@ -114,7 +114,7 @@ export default function ProfileScreen() {
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
             <View style={styles.avatar}>
-              <Ionicons name="person" size={48} color="#059669" />
+              <Ionicons name="person" size={48} color="#3e5abcff" />
             </View>
           </View>
 
@@ -136,21 +136,21 @@ export default function ProfileScreen() {
 
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <Ionicons name="trophy" size={32} color="#059669" />
+              <Ionicons name="trophy" size={32} color="#3e5abcff" />
               <Text style={styles.statValue}>{userData.score}</Text>
-              <Text style={styles.statLabel}>Score</Text>
+              <Text style={styles.statLabel}>Total Score</Text>
             </View>
 
             <View style={styles.statCard}>
-              <Ionicons name="navigate" size={32} color="#059669" />
+              <Ionicons name="navigate" size={32} color="#3e5abcff" />
               <Text style={styles.statValue}>{userData.totalDistance}</Text>
               <Text style={styles.statLabel}>Total Distance</Text>
             </View>
 
             <View style={styles.statCard}>
-              <Ionicons name="podium" size={32} color="#059669" />
+              <Ionicons name="podium" size={32} color="#3e5abcff" />
               {loadingRank ? (
-                <ActivityIndicator size="small" color="#059669" style={{ marginVertical: 8 }} />
+                <ActivityIndicator size="small" color="#3e5abcff" style={{ marginVertical: 8 }} />
               ) : (
                 <Text style={styles.statValue}>#{userData.rank || '-'}</Text>
               )}
@@ -164,25 +164,25 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>Settings</Text>
 
           <TouchableOpacity style={styles.settingItem} activeOpacity={0.7}>
-            <Ionicons name="notifications-outline" size={24} color="#064E3B" />
+            <Ionicons name="notifications-outline" size={24} color="#3e5abcff" />
             <Text style={styles.settingText}>Notifications</Text>
             <Ionicons name="chevron-forward" size={24} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.settingItem} activeOpacity={0.7}>
-            <Ionicons name="shield-checkmark-outline" size={24} color="#064E3B" />
+            <Ionicons name="shield-checkmark-outline" size={24} color="#3e5abcff" />
             <Text style={styles.settingText}>Privacy & Security</Text>
             <Ionicons name="chevron-forward" size={24} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.settingItem} activeOpacity={0.7}>
-            <Ionicons name="help-circle-outline" size={24} color="#064E3B" />
+            <Ionicons name="help-circle-outline" size={24} color="#3e5abcff" />
             <Text style={styles.settingText}>Help & Support</Text>
             <Ionicons name="chevron-forward" size={24} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.settingItem} activeOpacity={0.7}>
-            <Ionicons name="information-circle-outline" size={24} color="#064E3B" />
+            <Ionicons name="information-circle-outline" size={24} color="#3e5abcff" />
             <Text style={styles.settingText}>About</Text>
             <Ionicons name="chevron-forward" size={24} color="#94A3B8" />
           </TouchableOpacity>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#064E3B',
+    color: '#3e5abcff',
   },
   headerSpacer: {
     width: 40,
@@ -257,14 +257,14 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: '#D1FAE5',
+    backgroundColor: '#E0E7FF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   userName: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#064E3B',
+    color: '#3e5abcff',
     marginBottom: 4,
   },
   userEmail: {
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   editButton: {
-    backgroundColor: '#059669',
+    backgroundColor: '#3e5abcff',
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 12,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#064E3B',
+    color: '#3e5abcff',
     marginBottom: 16,
   },
   statsGrid: {
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#064E3B',
+    color: '#3e5abcff',
     marginTop: 8,
     marginBottom: 4,
   },
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   settingText: {
     flex: 1,
     fontSize: 16,
-    color: '#064E3B',
+    color: '#3e5abcff',
     marginLeft: 12,
   },
   logoutButton: {
