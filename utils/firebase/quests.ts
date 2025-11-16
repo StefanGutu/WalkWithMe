@@ -107,15 +107,64 @@ export async function getActiveQuestLocations(): Promise<QuestLocation[]> {
 }
 
 /**
+ * Updates an existing quest location
+ * @param questId - ID of the quest to update
+ * @param questData - Updated quest data
+ * @returns void
+ */
+export async function updateQuestLocation(
+  questId: string,
+  questData: {
+    title?: string;
+    description?: string;
+    imageUri?: string;
+  }
+): Promise<void> {
+  try {
+    console.log("=== Updating Quest Location ===");
+    console.log("Quest ID:", questId);
+    console.log("Update data:", questData);
+
+    const questRef = doc(db, QUESTS_COLLECTION, questId);
+    const updateData: any = {};
+
+    if (questData.title !== undefined) {
+      updateData.title = questData.title;
+    }
+
+    if (questData.description !== undefined) {
+      updateData.description = questData.description;
+    }
+
+    // If new image provided, upload to Imgur
+    if (questData.imageUri) {
+      console.log("Uploading new image to Imgur...");
+      const imageUrl = await uploadImageToImgur(questData.imageUri);
+      updateData.imageUrl = imageUrl;
+      console.log("New image uploaded:", imageUrl);
+    }
+
+    await updateDoc(questRef, updateData);
+    console.log("Quest updated successfully!");
+    console.log("=== Quest Update Complete ===");
+  } catch (error) {
+    console.error("Error updating quest location:", error);
+    throw error;
+  }
+}
+
+/**
  * Deactivates a quest location (soft delete)
  * @param questId - ID of the quest to deactivate
  */
 export async function deactivateQuestLocation(questId: string): Promise<void> {
   try {
+    console.log("Deactivating quest:", questId);
     const questRef = doc(db, QUESTS_COLLECTION, questId);
     await updateDoc(questRef, {
       isActive: false,
     });
+    console.log("Quest deactivated successfully!");
   } catch (error) {
     console.error("Error deactivating quest location:", error);
     throw error;

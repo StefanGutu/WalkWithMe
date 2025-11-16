@@ -6,6 +6,8 @@ import type { QuestLocation } from "@/models/QuestLocation";
 import {
   createQuestLocation,
   getActiveQuestLocations,
+  updateQuestLocation,
+  deactivateQuestLocation,
 } from "@/utils/firebase/quests";
 import { useTracking } from "@/utils/tracking/TrackingContext";
 import { Ionicons } from "@expo/vector-icons";
@@ -50,6 +52,10 @@ export default function MapScreen() {
   const [selectedQuest, setSelectedQuest] = useState<QuestLocation | null>(
     null
   );
+
+  // Edit quest state (admin only)
+  const [isEditingQuest, setIsEditingQuest] = useState(false);
+  const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
 
   // Check if user is admin
   useEffect(() => {
@@ -134,12 +140,12 @@ export default function MapScreen() {
     },
     {
       featureType: "poi.business",
-      stylers: [{ visibility: "on" }],
+      stylers: [{ visibility: "off" }],
     },
     {
       featureType: "transit",
       elementType: "labels.icon",
-      stylers: [{ visibility: "on" }],
+      stylers: [{ visibility: "off" }],
     },
     {
       featureType: "transit.station",
@@ -236,11 +242,112 @@ export default function MapScreen() {
   const handleQuestMarkerPress = (quest: QuestLocation) => {
     try {
       console.log("Quest marker pressed:", quest);
-      setSelectedQuest(quest);
-      setShowQuestDetails(true);
+
+      // If admin, show action sheet with edit/delete options
+      if (isAdmin) {
+        Alert.alert(
+          "Quest Options",
+          "What would you like to do with this quest?",
+          [
+            {
+              text: "View Details",
+              onPress: () => {
+                setSelectedQuest(quest);
+                setShowQuestDetails(true);
+              },
+            },
+            {
+              text: "Edit Quest",
+              onPress: () => {
+                setQuestToEdit(quest);
+                setIsEditingQuest(true);
+                setShowQuestModal(true);
+              },
+            },
+            {
+              text: "Delete Quest",
+              style: "destructive",
+              onPress: () => handleDeleteQuest(quest.id),
+            },
+            {
+              text: "Cancel",
+              style: "cancel",
+            },
+          ]
+        );
+      } else {
+        // Normal users just see details
+        setSelectedQuest(quest);
+        setShowQuestDetails(true);
+      }
     } catch (error) {
-      console.error("Error opening quest details:", error);
-      Alert.alert("Error", "Could not open quest details. Please try again.");
+      console.error("Error opening quest options:", error);
+      Alert.alert("Error", "Could not open quest options. Please try again.");
+    }
+  };
+
+  const handleDeleteQuest = async (questId: string) => {
+    Alert.alert(
+      "Delete Quest",
+      "Are you sure you want to delete this quest location? This action cannot be undone.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deactivateQuestLocation(questId);
+              Alert.alert("Success", "Quest location deleted successfully!");
+
+              // Reload quest locations
+              const quests = await getActiveQuestLocations();
+              setQuestLocations(quests);
+            } catch (error) {
+              console.error("Error deleting quest:", error);
+              Alert.alert("Error", "Failed to delete quest location. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleQuestUpdate = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    if (!questToEdit) return;
+
+    try {
+      const updateData: any = {
+        title: questData.title,
+        description: questData.description,
+      };
+
+      // Only include imageUri if it's different from the existing one (new upload)
+      if (questData.imageUri !== questToEdit.imageUrl) {
+        updateData.imageUri = questData.imageUri;
+      }
+
+      await updateQuestLocation(questToEdit.id, updateData);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+
+      // Reset edit state
+      setIsEditingQuest(false);
+      setQuestToEdit(null);
+    } catch (error) {
+      console.error("Error updating quest:", error);
+      throw error;
     }
   };
 
@@ -359,19 +466,30 @@ export default function MapScreen() {
         </TouchableOpacity>
       )}
 
-      {/* Quest Form Modal */}
-      {selectedLocation && (
-        <QuestFormModal
-          visible={showQuestModal}
-          latitude={selectedLocation.lat}
-          longitude={selectedLocation.lng}
-          onClose={() => {
-            setShowQuestModal(false);
-            setSelectedLocation(null);
-          }}
-          onSubmit={handleQuestSubmit}
-        />
-      )}
+      {/* Quest Form Modal - Create or Edit */}
+      <QuestFormModal
+        visible={showQuestModal}
+        latitude={isEditingQuest && questToEdit ? questToEdit.latitude : selectedLocation?.lat || 0}
+        longitude={isEditingQuest && questToEdit ? questToEdit.longitude : selectedLocation?.lng || 0}
+        onClose={() => {
+          setShowQuestModal(false);
+          setSelectedLocation(null);
+          setIsEditingQuest(false);
+          setQuestToEdit(null);
+        }}
+        onSubmit={isEditingQuest ? handleQuestUpdate : handleQuestSubmit}
+        editMode={isEditingQuest}
+        existingQuest={
+          questToEdit
+            ? {
+                id: questToEdit.id,
+                title: questToEdit.title,
+                description: questToEdit.description,
+                imageUrl: questToEdit.imageUrl,
+              }
+            : null
+        }
+      />
 
       {/* Quest Details Modal - All Users */}
       <QuestDetailsModal

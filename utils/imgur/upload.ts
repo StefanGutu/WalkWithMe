@@ -25,7 +25,7 @@ export async function uploadImageToImgur(uri: string): Promise<string> {
     const base64 = await blobToBase64(blob);
 
     // Remove the data:image/...;base64, prefix if present
-    const base64Image = base64.split(',')[1] || base64;
+    const base64Image = base64.split(",")[1] || base64;
 
     console.log("Image converted to base64, size:", base64Image.length);
 
@@ -71,10 +71,10 @@ function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
+      if (typeof reader.result === "string") {
         resolve(reader.result);
       } else {
-        reject(new Error('Failed to convert blob to base64'));
+        reject(new Error("Failed to convert blob to base64"));
       }
     };
     reader.onerror = reject;

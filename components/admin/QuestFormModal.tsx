@@ -27,6 +27,13 @@ interface QuestFormModalProps {
     description: string;
     imageUri: string;
   }) => Promise<void>;
+  editMode?: boolean;
+  existingQuest?: {
+    id: string;
+    title: string;
+    description: string;
+    imageUrl: string;
+  } | null;
 }
 
 export default function QuestFormModal({
@@ -35,10 +42,23 @@ export default function QuestFormModal({
   longitude,
   onClose,
   onSubmit,
+  editMode = false,
+  existingQuest = null,
 }: QuestFormModalProps) {
   const [description, setDescription] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Initialize with existing quest data if in edit mode
+  React.useEffect(() => {
+    if (editMode && existingQuest) {
+      setDescription(existingQuest.description);
+      setImageUri(existingQuest.imageUrl);
+    } else {
+      setDescription("");
+      setImageUri(null);
+    }
+  }, [editMode, existingQuest, visible]);
 
   const pickImage = async () => {
     // Request permission
@@ -157,7 +177,9 @@ export default function QuestFormModal({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollContent}
             >
-              <Text style={styles.title}>Create Quest Location</Text>
+              <Text style={styles.title}>
+                {editMode ? "Edit Quest Location" : "Create Quest Location"}
+              </Text>
 
               {/* Coordinates Display */}
               <View style={styles.coordinatesContainer}>
@@ -236,7 +258,9 @@ export default function QuestFormModal({
                   {isSubmitting ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={styles.submitButtonText}>Create Quest</Text>
+                    <Text style={styles.submitButtonText}>
+                      {editMode ? "Update Quest" : "Create Quest"}
+                    </Text>
                   )}
                 </TouchableOpacity>
               </View>
