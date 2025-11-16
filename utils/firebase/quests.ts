@@ -52,6 +52,7 @@ export async function createQuestLocation(
       title: questData.title,
       description: questData.description,
       imageUrl: imageUrl,
+      questRadius: 50, // Default radius of 50 meters
       createdAt: Timestamp.now(),
       createdBy: adminEmail,
       isActive: true,
