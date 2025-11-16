@@ -950,7 +950,6 @@ export default function MapScreen() {
                   latitude: quest.latitude,
                   longitude: quest.longitude,
                 }}
-                anchor={{ x: 0.5, y: 1 }} // Ancorează pin-ul la bază
                 onPress={() => {
                   if (quest.isSolved) {
                     setSelectedQuest(quest);
@@ -965,29 +964,19 @@ export default function MapScreen() {
                   }
                 }}
               >
-                <View style={styles.markerContainer}>
-                  <View
-                    style={[
-                      styles.pinContainer,
-                      {
-                        backgroundColor: quest.isSolved ? "#00C853" : "#FF9800",
-                      },
-                    ]}
-                  >
-                    {quest.isSolved ? (
-                      <Ionicons name="checkmark" size={28} color="#FFFFFF" />
-                    ) : (
-                      <Ionicons name="help" size={28} color="#FFFFFF" />
-                    )}
-                  </View>
-                  <View
-                    style={[
-                      styles.pinTip,
-                      {
-                        borderTopColor: quest.isSolved ? "#00C853" : "#FF9800",
-                      },
-                    ]}
-                  />
+                <View
+                  style={[
+                    styles.questMarker,
+                    {
+                      backgroundColor: quest.isSolved ? "#00C853" : "#FF9800",
+                    },
+                  ]}
+                >
+                  {quest.isSolved ? (
+                    <Ionicons name="checkmark" size={28} color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="help" size={28} color="#FFFFFF" />
+                  )}
                 </View>
               </Marker>
             </React.Fragment>
@@ -1047,24 +1036,15 @@ export default function MapScreen() {
                   latitude: quest.latitude,
                   longitude: quest.longitude,
                 }}
-                anchor={{ x: 0.5, y: 1 }} // Ancorează pin-ul la bază
                 onPress={() => handleImageQuestMarkerPress(quest)}
               >
-                <View style={styles.markerContainer}>
-                  <View
-                    style={[
-                      styles.pinContainer,
-                      { backgroundColor: "#FF9800" }, // Orange color
-                    ]}
-                  >
-                    <Ionicons name="help" size={28} color="#FFFFFF" />
-                  </View>
-                  <View
-                    style={[
-                      styles.pinTip,
-                      { borderTopColor: "#FF9800" },
-                    ]}
-                  />
+                <View
+                  style={[
+                    styles.questMarker,
+                    { backgroundColor: "#FF9800" }, // Orange color
+                  ]}
+                >
+                  <Ionicons name="help" size={28} color="#FFFFFF" />
                 </View>
               </Marker>
             </React.Fragment>
