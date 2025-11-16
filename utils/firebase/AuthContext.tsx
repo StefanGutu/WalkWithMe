@@ -21,6 +21,8 @@ interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
   loading: boolean;
+  isProcessingImage: boolean;
+  setIsProcessingImage: (isProcessing: boolean) => void;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error?: AuthErrorResponse }>;
   signIn: (email: string, password: string) => Promise<{ error?: AuthErrorResponse }>;
   signOut: () => Promise<{ error?: string }>;
@@ -37,6 +39,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
 
   useEffect(() => {
     // Ascultă schimbările de autentificare
@@ -91,6 +94,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     user,
     userProfile,
     loading,
+    isProcessingImage,
+    setIsProcessingImage,
     signUp,
     signIn,
     signOut,

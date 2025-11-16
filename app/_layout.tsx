@@ -13,7 +13,7 @@ export const unstable_settings = {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { user, loading } = useAuth();
+  const { user, loading, isProcessingImage } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -36,7 +36,7 @@ function RootLayoutNav() {
       // Redirect to app if authenticated and not in tabs, profile, or leaderboard
       router.replace('/(tabs)/map');
     }
-  }, [user, loading, segments]);
+  }, [user, loading, segments, isProcessingImage]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
