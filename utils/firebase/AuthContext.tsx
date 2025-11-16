@@ -13,6 +13,7 @@ import {
   logoutUser,
   resetPassword,
   getUserProfile,
+  getUserRank,
   UserProfile,
   AuthErrorResponse
 } from './auth';
@@ -20,6 +21,7 @@ import {
 interface AuthContextType {
   user: User | null;
   userProfile: UserProfile | null;
+  userRank: number;
   loading: boolean;
   isProcessingImage: boolean;
   setIsProcessingImage: (isProcessing: boolean) => void;
@@ -39,6 +41,7 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [userRank, setUserRank] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [isProcessingImage, setIsProcessingImage] = useState(false);
 
@@ -51,8 +54,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // Încarcă profilul utilizatorului din Firestore
         const profile = await getUserProfile(firebaseUser.uid);
         setUserProfile(profile);
+
+        // Încarcă poziția în clasament
+        const rank = await getUserRank(firebaseUser.uid);
+        setUserRank(rank);
       } else {
         setUserProfile(null);
+        setUserRank(0);
       }
 
       setLoading(false);
@@ -95,12 +103,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     if (user) {
       const profile = await getUserProfile(user.uid);
       setUserProfile(profile);
+
+      // Actualizează și poziția în clasament
+      const rank = await getUserRank(user.uid);
+      setUserRank(rank);
     }
   };
 
   const value: AuthContextType = {
     user,
     userProfile,
+    userRank,
     loading,
     isProcessingImage,
     setIsProcessingImage,

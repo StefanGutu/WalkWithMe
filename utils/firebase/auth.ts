@@ -220,3 +220,30 @@ export const getTopClients = async (limit: number = 10): Promise<UserProfile[]> 
     return [];
   }
 };
+
+/**
+ * Obține poziția utilizatorului în clasament pe baza scorului acumulat
+ * Returnează 0 dacă nu există utilizator sau în caz de eroare
+ */
+export const getUserRank = async (uid: string): Promise<number> => {
+  try {
+    const userProfile = await getUserProfile(uid);
+    if (!userProfile) {
+      return 0;
+    }
+
+    const userScore = userProfile.accumulatedScore || 0;
+
+    // Numără câți utilizatori au scor mai mare decât utilizatorul curent
+    const { collection, getDocs, query, where } = await import('firebase/firestore');
+    const clientsRef = collection(db, 'clients');
+    const q = query(clientsRef, where('accumulatedScore', '>', userScore));
+    const querySnapshot = await getDocs(q);
+
+    // Poziția = numărul de utilizatori cu scor mai mare + 1
+    return querySnapshot.size + 1;
+  } catch (error) {
+    console.error('Error fetching user rank:', error);
+    return 0;
+  }
+};

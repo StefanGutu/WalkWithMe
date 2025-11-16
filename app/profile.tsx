@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/utils/firebase/AuthContext';
 
 export default function ProfileScreen() {
-  const { signOut, user, userProfile, refreshUserProfile } = useAuth();
+  const { signOut, user, userProfile, userRank, refreshUserProfile } = useAuth();
 
   // Refresh user profile when screen opens
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function ProfileScreen() {
     totalDistance: userProfile?.mapGridIds
       ? calculateTotalDistance(userProfile.mapGridIds)
       : '0 m',
-    rank: 0, // Not implemented yet
+    rank: userRank,
   };
 
   const handleLogout = () => {
