@@ -61,6 +61,20 @@ export default function LoginScreen() {
     setLoading(true);
 
     try {
+      console.log("=== LOGIN ATTEMPT ===");
+      console.log("Email entered:", email);
+      console.log("Email trimmed:", email.trim());
+      console.log("Email lowercase:", email.trim().toLowerCase());
+      console.log("Expected admin email:", ADMIN_EMAIL);
+      console.log("Expected admin email lowercase:", ADMIN_EMAIL.toLowerCase());
+      console.log("Password entered:", password);
+      console.log("Expected password:", ADMIN_PASSWORD);
+      console.log(
+        "Email match:",
+        email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+      );
+      console.log("Password match:", password === ADMIN_PASSWORD);
+
       // ✅ VERIFICARE ADMIN: Credențiale hardcodate (fără Firebase)
       if (
         email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
@@ -83,6 +97,7 @@ export default function LoginScreen() {
         // Try navigation with error handling
         try {
           router.replace("/admin/dashboard");
+          console.log("Navigation to admin dashboard initiated");
         } catch (navError) {
           console.error("Navigation error:", navError);
           Alert.alert(
@@ -93,6 +108,20 @@ export default function LoginScreen() {
 
         return;
       }
+
+      console.log("❌ Admin credentials did not match");
+
+      // Check if user was trying to login as admin (but credentials were wrong)
+      if (email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        // Email matches admin email, but password was wrong
+        console.log("❌ Admin password incorrect");
+        setErrors({ password: "Invalid admin password" });
+        setLoading(false);
+        return;
+      }
+
+      // Not admin login attempt - proceed to Firebase authentication
+      console.log("Proceeding to Firebase auth for regular user");
 
       // Validare email pentru useri normali
       const emailValidation = validateEmail(email);
@@ -175,8 +204,8 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Quick Admin Login Button
-          <TouchableOpacity
+          {/* Quick Admin Login Button */}
+          {/* <TouchableOpacity
             style={styles.adminQuickFill}
             onPress={fillAdminCredentials}
             disabled={loading}

@@ -74,16 +74,25 @@ export default function MapScreen() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [showQuestModal, setShowQuestModal] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [selectedLocation, setSelectedLocation] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
 
   // Quest details modal state (for all users)
   const [showQuestDetails, setShowQuestDetails] = useState(false);
-  const [selectedQuestLocation, setSelectedQuestLocation] = useState<QuestLocation | null>(null);
+  const [selectedQuestLocation, setSelectedQuestLocation] =
+    useState<QuestLocation | null>(null);
 
   // Edit quest state (admin only)
   const [isEditingQuest, setIsEditingQuest] = useState(false);
   const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
+
+  // Track which quest locations have been manually dismissed by the user
+  const [dismissedQuestLocations, setDismissedQuestLocations] = useState<
+    Set<string>
+  >(new Set());
 
   // Memoize quest radius checks pentru a preveni flickering-ul
   // Aceasta se recalculează doar când se schimbă currentLocation sau quests
@@ -105,6 +114,25 @@ export default function MapScreen() {
     return questsInRange;
   }, [currentLocation, quests]);
 
+  // Memoize quest location radius checks (for golden pins)
+  const questLocationsInRadius = useMemo(() => {
+    if (!currentLocation) return new Set<string>();
+
+    const inRange = new Set<string>();
+    questLocations.forEach((quest) => {
+      const questLocation: LatLng = {
+        lat: quest.latitude,
+        lng: quest.longitude,
+      };
+      const distance = haversineDistance(currentLocation, questLocation);
+      if (distance <= quest.questRadius) {
+        inRange.add(quest.id);
+      }
+    });
+
+    return inRange;
+  }, [currentLocation, questLocations]);
+
   // Check if user is admin
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -122,6 +150,48 @@ export default function MapScreen() {
     };
     loadQuestLocations();
   }, []);
+
+  // Auto-open quest location details when user enters radius
+  useEffect(() => {
+    if (!currentLocation || questLocations.length === 0) return;
+
+    // Clean up dismissed quest locations - remove any that are no longer in radius
+    // This allows quest to auto-open again if user leaves and returns
+    setDismissedQuestLocations((prev) => {
+      const newSet = new Set(prev);
+      let hasChanges = false;
+
+      prev.forEach((questId) => {
+        if (!questLocationsInRadius.has(questId)) {
+          newSet.delete(questId);
+          hasChanges = true;
+        }
+      });
+
+      return hasChanges ? newSet : prev;
+    });
+
+    // Find the first quest location in radius that hasn't been dismissed
+    const questInRange = questLocations.find(
+      (quest) =>
+        questLocationsInRadius.has(quest.id) &&
+        !dismissedQuestLocations.has(quest.id)
+    );
+
+    // Auto-open details if user entered radius and modal is not already open
+    if (questInRange && !showQuestDetails && !isAdmin) {
+      console.log("User entered radius of quest location:", questInRange.id);
+      setSelectedQuestLocation(questInRange);
+      setShowQuestDetails(true);
+    }
+  }, [
+    questLocationsInRadius,
+    questLocations,
+    currentLocation,
+    showQuestDetails,
+    isAdmin,
+    dismissedQuestLocations,
+  ]);
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -435,7 +505,8 @@ export default function MapScreen() {
     imageUri: string;
   }) => {
     try {
-      const adminEmail = await AsyncStorage.getItem("adminEmail") || "admin@walkwithme.com";
+      const adminEmail =
+        (await AsyncStorage.getItem("adminEmail")) || "admin@walkwithme.com";
       await createQuestLocation(questData, adminEmail);
 
       // Reload quest locations
@@ -447,7 +518,10 @@ export default function MapScreen() {
     }
   };
 
-  const handleQuestLocationMarkerPress = (quest: QuestLocation) => {
+  const handleQuestLocationMarkerPress = (
+    quest: QuestLocation,
+    inRadius: boolean
+  ) => {
     try {
       console.log("Quest location marker pressed:", quest);
 
@@ -484,7 +558,17 @@ export default function MapScreen() {
           ]
         );
       } else {
-        // Normal users just see details
+        // Normal users can only interact if they're in radius
+        if (!inRadius) {
+          Alert.alert(
+            "Too Far Away",
+            "You’re almost there! Get closer to this location to reveal its secrets.",
+            [{ text: "OK" }]
+          );
+          return;
+        }
+
+        // User is in radius - show details
         setSelectedQuestLocation(quest);
         setShowQuestDetails(true);
       }
@@ -516,7 +600,10 @@ export default function MapScreen() {
               setQuestLocations(quests);
             } catch (error) {
               console.error("Error deleting quest:", error);
-              Alert.alert("Error", "Failed to delete quest location. Please try again.");
+              Alert.alert(
+                "Error",
+                "Failed to delete quest location. Please try again."
+              );
             }
           },
         },
@@ -715,21 +802,50 @@ export default function MapScreen() {
           );
         })}
 
-        {/* Quest Location Markers - Golden Question Mark Pins */}
-        {questLocations.map((quest) => (
-          <Marker
-            key={quest.id}
-            coordinate={{
-              latitude: quest.latitude,
-              longitude: quest.longitude,
-            }}
-            onPress={() => handleQuestLocationMarkerPress(quest)}
-          >
-            <View style={styles.questMarker}>
-              <Ionicons name="help" size={28} color="#FFFFFF" />
-            </View>
-          </Marker>
-        ))}
+        {/* Quest Location Markers - Golden Question Mark/Alert Pins */}
+        {questLocations.map((quest) => {
+          const inRadius = questLocationsInRadius.has(quest.id);
+
+          return (
+            <React.Fragment key={quest.id}>
+              {/* Radius Circle - visible only when user is in range */}
+              {inRadius && (
+                <Circle
+                  center={{
+                    latitude: quest.latitude,
+                    longitude: quest.longitude,
+                  }}
+                  radius={quest.questRadius}
+                  strokeWidth={2}
+                  strokeColor="rgba(255, 215, 0, 0.6)"
+                  fillColor="rgba(255, 215, 0, 0.15)"
+                />
+              )}
+
+              {/* Marker - changes icon when user enters radius */}
+              <Marker
+                coordinate={{
+                  latitude: quest.latitude,
+                  longitude: quest.longitude,
+                }}
+                onPress={() => handleQuestLocationMarkerPress(quest, inRadius)}
+              >
+                <View
+                  style={[
+                    styles.questMarker,
+                    inRadius && styles.questMarkerActive,
+                  ]}
+                >
+                  <Ionicons
+                    name={inRadius ? "alert" : "help"}
+                    size={28}
+                    color="#FFFFFF"
+                  />
+                </View>
+              </Marker>
+            </React.Fragment>
+          );
+        })}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}
@@ -793,8 +909,16 @@ export default function MapScreen() {
       {/* Quest Form Modal - Create or Edit */}
       <QuestFormModal
         visible={showQuestModal}
-        latitude={isEditingQuest && questToEdit ? questToEdit.latitude : selectedLocation?.lat || 0}
-        longitude={isEditingQuest && questToEdit ? questToEdit.longitude : selectedLocation?.lng || 0}
+        latitude={
+          isEditingQuest && questToEdit
+            ? questToEdit.latitude
+            : selectedLocation?.lat || 0
+        }
+        longitude={
+          isEditingQuest && questToEdit
+            ? questToEdit.longitude
+            : selectedLocation?.lng || 0
+        }
         onClose={() => {
           setShowQuestModal(false);
           setSelectedLocation(null);
@@ -820,6 +944,14 @@ export default function MapScreen() {
         visible={showQuestDetails}
         quest={selectedQuestLocation}
         onClose={() => {
+          // Mark this quest as dismissed so it won't auto-open again
+          if (selectedQuestLocation && !isAdmin) {
+            setDismissedQuestLocations((prev) => {
+              const newSet = new Set(prev);
+              newSet.add(selectedQuestLocation.id);
+              return newSet;
+            });
+          }
           setShowQuestDetails(false);
           setSelectedQuestLocation(null);
         }}
@@ -1074,5 +1206,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 4,
+  },
+  questMarkerActive: {
+    backgroundColor: "#FFA500", // Orange color when in radius
+    transform: [{ scale: 1.1 }], // Slightly larger when active
   },
 });

@@ -7,6 +7,7 @@ export interface QuestLocation {
   title: string;
   description: string;
   imageUrl: string;
+  questRadius: number; // Radius in meters for auto-opening the card
   createdAt: Timestamp;
   createdBy: string; // Admin email or ID
   isActive: boolean; // Allow admins to disable quests
