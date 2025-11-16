@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   badgeActivated: {
-    backgroundColor: "#FFA500", // Orange color when activated
+    backgroundColor: "#2196F3", // Blue color when activated
   },
   content: {
     padding: 20,

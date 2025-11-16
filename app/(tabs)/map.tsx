@@ -41,42 +41,42 @@ import {
 import MapView, { Circle, Heatmap, Marker } from "react-native-maps";
 
 type QuestType = "event" | "image";
-type HeatPoint = { latitude: number; longitude: number; weight?: number };
 
-/**
- * Creează puncte intermediare între celulele vizitate,
- * ca să fie heatmap-ul dens și continuu chiar și la zoom mare.
- */
-function densifyVisitedCells(
-  cells: { lat: number; lng: number }[],
-  segmentsPerEdge = 6
-): HeatPoint[] {
-  const result: HeatPoint[] = [];
-  if (cells.length === 0) return result;
 
-  for (let i = 0; i < cells.length - 1; i++) {
-    const a = cells[i];
-    const b = cells[i + 1];
 
-    for (let s = 0; s <= segmentsPerEdge; s++) {
-      const t = s / segmentsPerEdge;
-      result.push({
-        latitude: a.lat + (b.lat - a.lat) * t,
-        longitude: a.lng + (b.lng - a.lng) * t,
-      });
-    }
-  }
 
-  // dacă ai doar un singur punct, îl punem și pe el
-  if (cells.length === 1) {
-    result.push({
-      latitude: cells[0].lat,
-      longitude: cells[0].lng,
-    });
-  }
 
-  return result;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
@@ -86,11 +86,11 @@ export default function MapScreen() {
   const { trackingState, visitedCellsLocations, onLocationUpdate } =
     useTracking();
 
-  // console.log("🚀 [MapScreen] Component rendered/re-rendered");
-  // console.log(
-  //   "👤 [MapScreen] Current user:",
-  //   user ? { uid: user.uid, email: user.email } : "null"
-  // );
+  console.log("🚀 [MapScreen] Component rendered/re-rendered");
+  console.log(
+    "👤 [MapScreen] Current user:",
+    user ? { uid: user.uid, email: user.email } : "null"
+  );
 
   // Initial coordinates for Timișoara city center
   const [region, setRegion] = useState({
@@ -147,6 +147,11 @@ export default function MapScreen() {
 
   // Track which quest locations have been activated (entered radius at least once)
   const [activatedQuestLocations, setActivatedQuestLocations] = useState<
+    Set<string>
+  >(new Set());
+
+  // Track which quest locations have already been auto-shown to the user
+  const [autoShownQuestLocations, setAutoShownQuestLocations] = useState<
     Set<string>
   >(new Set());
 
@@ -221,7 +226,7 @@ export default function MapScreen() {
   useEffect(() => {
     if (!currentLocation || questLocations.length === 0) return;
 
-    // Track quest locations that have entered radius (for persistent orange pins)
+    // Track quest locations that have entered radius (for persistent blue pins)
     setActivatedQuestLocations((prev) => {
       const newSet = new Set(prev);
       let hasChanges = false;
@@ -252,18 +257,26 @@ export default function MapScreen() {
       return hasChanges ? newSet : prev;
     });
 
-    // Find the first quest location in radius that hasn't been dismissed
+    // Find the first quest location in radius that hasn't been auto-shown before
     const questInRange = questLocations.find(
       (quest) =>
         questLocationsInRadius.has(quest.id) &&
-        !dismissedQuestLocations.has(quest.id)
+        !autoShownQuestLocations.has(quest.id)
     );
 
     // Auto-open details if user entered radius and modal is not already open
+    // This will only happen once per quest location
     if (questInRange && !showQuestDetails && !isAdmin) {
       console.log("User entered radius of quest location:", questInRange.id);
       setSelectedQuestLocation(questInRange);
       setShowQuestDetails(true);
+      
+      // Mark this quest location as auto-shown so it doesn't auto-open again
+      setAutoShownQuestLocations((prev) => {
+        const newSet = new Set(prev);
+        newSet.add(questInRange.id);
+        return newSet;
+      });
     }
   }, [
     questLocationsInRadius,
@@ -271,7 +284,7 @@ export default function MapScreen() {
     currentLocation,
     showQuestDetails,
     isAdmin,
-    dismissedQuestLocations,
+    autoShownQuestLocations,
   ]);
 
   // Get user's current location + urmărim mișcarea
@@ -897,7 +910,20 @@ export default function MapScreen() {
     console.log("Clicked cell:", cellId);
 
     // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
-    // onLocationUpdate(loc);
+
+    // // 1) actualizăm trackingState (pentru logică)
+    // setTrackingState((prev) => {
+    //   const newState: TrackingState = {
+    //     ...prev,
+    //     visitedCells: new Set(prev.visitedCells),
+    //   };
+    //   newState.visitedCells.add(cellId);
+    //   return newState;
+    // });
+
+    // // 2) punem cerc exact la locul apăsat (debug frumos)
+    // setVisitedCellsLocations((prev) => [...prev, loc]);
+
     // ========================== DECOMMENT FOR DEBUG PURPOSES ==========================
   };
 
@@ -922,26 +948,27 @@ export default function MapScreen() {
       Alert.alert("Navigation Error", "Could not navigate to leaderboard");
     }
   };
-  // Puncte pentru heatmap – densificate între celule
-  const heatmapPoints = useMemo(
-    () => densifyVisitedCells(visitedCellsLocations, 6),
-    [visitedCellsLocations]
-  );
 
-  // Zoom aproximativ bazat pe longitudeDelta (standard tiles)
-  const zoom = useMemo(() => {
-    const delta = region?.longitudeDelta || 0.05; // fallback sigur
-    const z = Math.log2(360 / delta);
-    // limităm zoom-ul într-un interval rezonabil
-    return Math.max(3, Math.min(20, z));
-  }, [region?.longitudeDelta]);
 
-  // Radius dinamic: mai mare când ești mai “zoomed in”
-  const dynamicRadius = useMemo(() => {
-    // pornim de la zoom, dar îl aducem sigur în [10, 50]
-    const r = Math.round(zoom * 3); // poți ajusta factorul 3
-    return Math.max(10, Math.min(30, r));
-  }, [zoom]);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   return (
     <View style={styles.container}>
@@ -958,22 +985,26 @@ export default function MapScreen() {
         showsIndoors={false}
         toolbarEnabled={false}
         onPress={handleMapPress}
-        onPanDrag={() => setShowQuestDialog(false)}
-        onRegionChangeComplete={setRegion} // 👈 nou
+        onPanDrag={() => setShowQuestDialog(false)} // Ascunde dialogul când se mișcă harta
+
         pointerEvents="auto"
       >
-        {heatmapPoints.length > 0 && (
-          <Heatmap
-            points={heatmapPoints}
-            radius={dynamicRadius} // 👈 acum sigur e între 10 și 50
-            opacity={0.8}
-            gradient={{
-              colors: ["#A5D6A7", "#00C853", "#00C853"],
-              startPoints: [0.1, 0.5, 1],
-              colorMapSize: 256,
+        {visitedCellsLocations.map((loc, index) => (
+          <Circle
+            key={index}
+            center={{
+              latitude: loc.lat,
+              longitude: loc.lng,
+
+
+
+
             }}
+            radius={50}
+            strokeWidth={0}
+            fillColor="rgba(0, 255, 0, 0.45)"
           />
-        )}
+        ))}
 
         {/* Quest Markers și Radius Circles */}
         {quests.map((quest) => {
@@ -1034,7 +1065,7 @@ export default function MapScreen() {
           );
         })}
 
-        {/* Quest Location Markers - Golden Question Mark/Alert Pins */}
+        {/* Quest Location Markers - Golden Question Mark/Blue Alert Pins */}
         {questLocations.map((quest) => {
           const inRadius = questLocationsInRadius.has(quest.id);
           const isActivated = activatedQuestLocations.has(quest.id);
@@ -1052,7 +1083,7 @@ export default function MapScreen() {
                 <View
                   style={[
                     styles.questMarker,
-                    isActivated && styles.questMarkerActive,
+                    isActivated && styles.questMarkerSolved,
                   ]}
                 >
                   <Ionicons
@@ -1558,6 +1589,9 @@ const styles = StyleSheet.create({
   },
   questMarkerActive: {
     backgroundColor: "#FFA500", // Orange color when in radius
+  },
+  questMarkerSolved: {
+    backgroundColor: "#2196F3", // Blue color when activated/solved
   },
   imageQuestMarker: {
     width: 44,
