@@ -638,7 +638,7 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={35}
+            radius={50}
             strokeWidth={0}
             fillColor="rgba(0, 255, 0, 0.45)"
           />
