@@ -3,12 +3,18 @@
  *
  * Serviciu pentru compararea imaginilor folosind Google Gemini Vision API
  *
- * OPTIMIZAT PENTRU GEMINI-2.0-FLASH-EXP FREE TIER:
+ * OPTIMIZAT PENTRU GEMINI-2.5-FLASH FREE TIER:
+ * - Folosește gemini-2.5-flash (versiunea cea mai nouă și mai bună)
  * - Elimina validări suplimentare care consumă API requests (analyzeImage, validateImageContent)
  * - Folosește doar funcția compareImages pentru comparații eficiente
- * - Rate limiting: 2s între requests pentru a respecta limitele free tier
+ * - Rate limiting: 4s între requests pentru a respecta limitele free tier (15 RPM)
  * - Compresie agresivă a imaginilor (512x512, 60% quality) pentru a reduce tokenii
  * - Prompt concis pentru a reduce consumul de tokeni
+ *
+ * FREE TIER LIMITS (gemini-2.5-flash):
+ * - 15 RPM (requests per minute)
+ * - 4 million TPM (tokens per minute)
+ * - 1,500 RPD (requests per day)
  *
  * Standarde Gemini Vision API:
  * - Formate suportate: JPEG, PNG, WEBP, HEIC, HEIF
@@ -27,7 +33,14 @@ import * as ImageManipulator from 'expo-image-manipulator';
 const GEMINI_API_KEY = Constants.expoConfig?.extra?.geminiApiKey || '';
 
 if (!GEMINI_API_KEY) {
-  console.warn('Gemini API Key nu este configurat! Verifică fișierul .env');
+  console.warn('⚠️ Gemini API Key nu este configurat! Verifică fișierul .env');
+  console.warn('⚠️ Adaugă GEMINI_API_KEY în .env file');
+} else {
+  console.log('✅ Gemini API Key loaded successfully (length:', GEMINI_API_KEY.length, ')');
+  // Verifică dacă API key-ul arată valid (ar trebui să înceapă cu AIza...)
+  if (!GEMINI_API_KEY.startsWith('AIza')) {
+    console.warn('⚠️ API key format may be invalid. Google API keys typically start with "AIza"');
+  }
 }
 
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
@@ -409,6 +422,17 @@ const retryWithBackoff = async <T>(
       return result;
     } catch (error: any) {
       lastError = error;
+      
+      // Log detaliat pentru debugging
+      console.error(`❌ [retryWithBackoff] Error on attempt ${attempt + 1}/${maxRetries}`);
+      console.error('Error details:', {
+        message: error.message,
+        status: error.status,
+        statusText: error.statusText,
+        response: error.response,
+        // Log întregul error pentru debugging
+        fullError: JSON.stringify(error, null, 2)
+      });
 
       // Nu reîncearcă pentru erori de validare (400, 404)
       if (error.message?.includes('400') || error.message?.includes('404')) {
@@ -476,9 +500,10 @@ export const compareImages = async (
     console.log('📝 [compareImages] Quest description:', questDescription);
     console.log('⏱️ [compareImages] Current timestamp:', new Date().toISOString());
 
-    // Folosește modelul gemini-2.0-flash-exp pentru free tier
-    console.log('🔧 [compareImages] Initializing Gemini 2.0 Flash Exp model...');
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+    // Folosește modelul gemini-2.5-flash - cel mai nou și performant model
+    // Acest model are performanțe superioare și 4M TPM (vs 1M pentru versiunile vechi)
+    console.log('🔧 [compareImages] Initializing Gemini 2.5 Flash model...');
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     // Convertește ambele imagini în base64
     console.log('🔄 [compareImages] Converting user image to base64...');
@@ -586,7 +611,12 @@ Respond with ONLY this JSON (no extra text):
 
     if (error.message?.includes('429')) {
       console.error('❌ [compareImages] Rate limit exceeded (429)');
-      throw new Error('Ai atins limita de cereri pentru AI. Te rog așteaptă 1 minut și încearcă din nou. (Free tier: max 15 cereri/minut)');
+      console.error('📊 [compareImages] Possible causes:');
+      console.error('   1. Exceeded 15 requests per minute (wait 1 minute)');
+      console.error('   2. Exceeded 1,500 requests per day (wait until tomorrow)');
+      console.error('   3. API key may be restricted or quota exceeded');
+      console.error('   4. Check your quota at: https://aistudio.google.com/app/apikey');
+      throw new Error('Ai atins limita de cereri pentru AI. Verifică quota la https://aistudio.google.com/app/apikey sau așteaptă 1 minut.');
     }
 
     if (error.message?.includes('500') || error.message?.includes('503')) {
