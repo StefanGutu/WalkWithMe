@@ -40,22 +40,44 @@ function RootLayoutNav() {
     const inAuthGroup = segments[0] === "(tabs)";
     const inProtectedRoute =
       segments[0] === "profile" || segments[0] === "leaderboard";
+    const inAdminRoute = segments[0] === "admin";
+    const inLoginOrSignup = segments[0] === "login" || segments[0] === "signup";
 
-    // Admin poate accesa orice rută
+    console.log("Navigation check:", {
+      isAdmin,
+      user: !!user,
+      segments,
+      inAdminRoute,
+      inAuthGroup,
+      inProtectedRoute
+    });
+
+    // Admin poate accesa orice rută (tabs, profile, leaderboard, admin)
     if (isAdmin) {
+      console.log("Admin detected - allowing access to all routes");
+      return; // Admin has full access, don't redirect
+    }
+
+    // Non-admin trying to access admin routes - redirect to login
+    if (!isAdmin && inAdminRoute) {
+      console.log("Non-admin trying to access admin route - redirecting to login");
+      router.replace("/login");
       return;
     }
 
+    // Non-authenticated user trying to access protected routes
     if (!user && (inAuthGroup || inProtectedRoute)) {
-      // Redirect to login if not authenticated and trying to access protected routes
-      router.replace("/login");
-    } else if (
-      user &&
-      !inAuthGroup &&
-      !inProtectedRoute &&
-      segments[0] !== "modal"
-    ) {
-      // Redirect to app if authenticated and not in tabs, profile, or leaderboard
+      // Don't redirect if already on login/signup
+      if (!inLoginOrSignup) {
+        console.log("Unauthenticated user - redirecting to login");
+        router.replace("/login");
+      }
+      return;
+    }
+
+    // Authenticated non-admin user on login/signup - redirect to map
+    if (user && !isAdmin && inLoginOrSignup) {
+      console.log("Authenticated user on login page - redirecting to map");
       router.replace("/(tabs)/map");
     }
   }, [user, loading, segments, isAdmin, adminCheckDone]);
@@ -68,6 +90,7 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: false }} />
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen
           name="modal"
           options={{ presentation: "modal", title: "Modal" }}

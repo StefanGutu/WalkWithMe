@@ -72,9 +72,9 @@ export default function LoginScreen() {
         await AsyncStorage.setItem("adminEmail", ADMIN_EMAIL);
         await AsyncStorage.setItem("userEmail", email.trim());
 
-        // Redirect la map ca admin
+        // Redirect to admin dashboard
         setLoading(false);
-        router.replace("/(tabs)/map");
+        router.replace("/admin/dashboard");
         return;
       }
 

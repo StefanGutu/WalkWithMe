@@ -13,7 +13,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView, { Circle } from "react-native-maps";
+import MapView, { Circle, Marker } from "react-native-maps";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import QuestFormModal from "@/components/admin/QuestFormModal";
+import { createQuestLocation, getActiveQuestLocations } from "@/utils/firebase/quests";
+import type { QuestLocation } from "@/models/QuestLocation";
 
 export default function MapScreen() {
   // Initial coordinates for Timișoara city center
@@ -26,6 +30,31 @@ export default function MapScreen() {
 
   // 🔹 Tracking global din Context (logica e mutată acolo)
   const { visitedCellsLocations, onLocationUpdate } = useTracking();
+
+  // Admin state
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [showQuestModal, setShowQuestModal] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
+
+  // Check if user is admin
+  useEffect(() => {
+    const checkAdminStatus = async () => {
+      const adminStatus = await AsyncStorage.getItem("isAdmin");
+      setIsAdmin(adminStatus === "true");
+    };
+    checkAdminStatus();
+  }, []);
+
+  // Load quest locations
+  useEffect(() => {
+    const loadQuestLocations = async () => {
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    };
+    loadQuestLocations();
+  }, []);
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -146,12 +175,49 @@ export default function MapScreen() {
   const handleMapPress = (event: any) => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
 
+    // If admin is in edit mode, allow selecting location for quest
+    if (isAdmin && isEditMode) {
+      setSelectedLocation({ lat: latitude, lng: longitude });
+      setShowQuestModal(true);
+      return;
+    }
+
     const loc: LatLng = { lat: latitude, lng: longitude };
     const cellId = latLngToCell(loc);
 
     console.log("Clicked cell:", cellId);
 
     // DOAR debug acum, nu modificăm tracking-ul aici
+  };
+
+  const handleToggleEditMode = () => {
+    setIsEditMode(!isEditMode);
+    Alert.alert(
+      isEditMode ? "Edit Mode Disabled" : "Edit Mode Enabled",
+      isEditMode
+        ? "You can no longer create quest locations."
+        : "Tap anywhere on the map to create a quest location."
+    );
+  };
+
+  const handleQuestSubmit = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    try {
+      const adminEmail = "admin@walkwithme.com"; // You can get this from auth context if needed
+      await createQuestLocation(questData, adminEmail);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    } catch (error) {
+      console.error("Error creating quest:", error);
+      throw error;
+    }
   };
 
   const handleProfilePress = () => {
@@ -193,10 +259,27 @@ export default function MapScreen() {
               latitude: loc.lat,
               longitude: loc.lng,
             }}
-            radius={80} // temporar exagerat 
+            radius={80} // temporar exagerat
             strokeWidth={0}
             fillColor="rgba(0, 255, 0, 0.45)"
           />
+        ))}
+
+        {/* Quest Location Markers - Golden Question Mark Pins */}
+        {questLocations.map((quest) => (
+          <Marker
+            key={quest.id}
+            coordinate={{
+              latitude: quest.latitude,
+              longitude: quest.longitude,
+            }}
+            title={quest.title}
+            description={quest.description}
+          >
+            <View style={styles.questMarker}>
+              <Ionicons name="help" size={28} color="#FFFFFF" />
+            </View>
+          </Marker>
         ))}
       </MapView>
 
@@ -232,6 +315,37 @@ export default function MapScreen() {
       >
         <Ionicons name="camera" size={55} color="#FFFFFF" />
       </TouchableOpacity>
+
+      {/* Admin Edit Mode Button - Bottom Right */}
+      {isAdmin && (
+        <TouchableOpacity
+          style={[styles.editModeButton, isEditMode && styles.editModeButtonActive]}
+          onPress={handleToggleEditMode}
+          activeOpacity={0.8}
+          accessible={true}
+          accessibilityLabel="Toggle Edit Mode"
+        >
+          <Ionicons
+            name={isEditMode ? "create" : "create-outline"}
+            size={24}
+            color={isEditMode ? "#FFFFFF" : "#3e5abcff"}
+          />
+        </TouchableOpacity>
+      )}
+
+      {/* Quest Form Modal */}
+      {selectedLocation && (
+        <QuestFormModal
+          visible={showQuestModal}
+          latitude={selectedLocation.lat}
+          longitude={selectedLocation.lng}
+          onClose={() => {
+            setShowQuestModal(false);
+            setSelectedLocation(null);
+          }}
+          onSubmit={handleQuestSubmit}
+        />
+      )}
     </View>
   );
 }
@@ -283,5 +397,40 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 5,
     zIndex: 10,
+  },
+  editModeButton: {
+    position: "absolute",
+    bottom: 50,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 10,
+  },
+  editModeButtonActive: {
+    backgroundColor: "#FFD700", // Golden color when active
+  },
+  questMarker: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFD700", // Golden color
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });
