@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/utils/firebase/AuthContext';
 
 export default function ProfileScreen() {
-  const { signOut, user, userProfile } = useAuth();
+  const { signOut, user, userProfile, refreshUserProfile } = useAuth();
+
+  // Refresh user profile when screen opens
+  useEffect(() => {
+    refreshUserProfile();
+  }, []);
 
   // Calculate total distance from mapGridIds (each grid cell = 25m)
   const calculateTotalDistance = (gridIds: number[]): string => {

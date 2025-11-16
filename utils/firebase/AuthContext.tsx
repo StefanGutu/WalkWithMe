@@ -27,6 +27,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error?: AuthErrorResponse }>;
   signOut: () => Promise<{ error?: string }>;
   resetUserPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  refreshUserProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -90,6 +91,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return await resetPassword(email);
   };
 
+  const refreshUserProfile = async (): Promise<void> => {
+    if (user) {
+      const profile = await getUserProfile(user.uid);
+      setUserProfile(profile);
+    }
+  };
+
   const value: AuthContextType = {
     user,
     userProfile,
@@ -100,6 +108,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     signIn,
     signOut,
     resetUserPassword,
+    refreshUserProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
