@@ -7,9 +7,22 @@ import {
   type TrackingState,
 } from "@/domain/tracking/tracker";
 import type { ImageQuest } from "@/models/ImageQuest";
+import type { QuestLocation } from "@/models/QuestLocation";
 import { useAuth } from "@/utils/firebase/AuthContext";
-import { getQuestsWithStatus, submitQuestImage } from "@/utils/firebase/imageQuest";
+import {
+  getQuestsWithStatus,
+  submitQuestImage,
+} from "@/utils/firebase/imageQuest";
+import {
+  createQuestLocation,
+  getActiveQuestLocations,
+  updateQuestLocation,
+  deactivateQuestLocation,
+} from "@/utils/firebase/quests";
+import QuestFormModal from "@/components/admin/QuestFormModal";
+import QuestDetailsModal from "@/components/quest/QuestDetailsModal";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -22,7 +35,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
 
@@ -31,7 +44,10 @@ export default function MapScreen() {
   const { user, isProcessingImage, setIsProcessingImage } = useAuth();
 
   console.log("🚀 [MapScreen] Component rendered/re-rendered");
-  console.log("👤 [MapScreen] Current user:", user ? { uid: user.uid, email: user.email } : "null");
+  console.log(
+    "👤 [MapScreen] Current user:",
+    user ? { uid: user.uid, email: user.email } : "null"
+  );
 
   // Initial coordinates for Timișoara city center
   const [region, setRegion] = useState({
@@ -42,8 +58,8 @@ export default function MapScreen() {
   });
 
   // Starea de tracking (distanță, puncte, celule vizitate)
-  const [trackingState, setTrackingState] = useState<TrackingState>(
-    () => createInitialTrackingState()
+  const [trackingState, setTrackingState] = useState<TrackingState>(() =>
+    createInitialTrackingState()
   );
 
   // Puncte reprezentative pentru celulele vizitate (pt. hartă)
@@ -57,28 +73,66 @@ export default function MapScreen() {
   // State pentru rezultatele procesării imaginii
   const [showResultModal, setShowResultModal] = useState(false);
   const [resultMessage, setResultMessage] = useState("");
-  
-  // State pentru quest-uri
-  const [quests, setQuests] = useState<Array<ImageQuest & { isSolved: boolean }>>([]);
+
+  // State pentru quest-uri (image quests)
+  const [quests, setQuests] = useState<
+    Array<ImageQuest & { isSolved: boolean }>
+  >([]);
   const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
   const [showQuestDialog, setShowQuestDialog] = useState(false);
+
+  // Admin state
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [showQuestModal, setShowQuestModal] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
+
+  // Quest details modal state (for all users)
+  const [showQuestDetails, setShowQuestDetails] = useState(false);
+  const [selectedQuestLocation, setSelectedQuestLocation] = useState<QuestLocation | null>(null);
+
+  // Edit quest state (admin only)
+  const [isEditingQuest, setIsEditingQuest] = useState(false);
+  const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
 
   // Memoize quest radius checks pentru a preveni flickering-ul
   // Aceasta se recalculează doar când se schimbă currentLocation sau quests
   const questsInRadius = useMemo(() => {
     if (!currentLocation) return new Set<string>();
-    
+
     const questsInRange = new Set<string>();
     quests.forEach((quest) => {
-      const questLocation: LatLng = { lat: quest.latitude, lng: quest.longitude };
+      const questLocation: LatLng = {
+        lat: quest.latitude,
+        lng: quest.longitude,
+      };
       const distance = haversineDistance(currentLocation, questLocation);
       if (distance <= quest.questRadius) {
         questsInRange.add(quest.questId);
       }
     });
-    
+
     return questsInRange;
   }, [currentLocation, quests]);
+
+  // Check if user is admin
+  useEffect(() => {
+    const checkAdminStatus = async () => {
+      const adminStatus = await AsyncStorage.getItem("isAdmin");
+      setIsAdmin(adminStatus === "true");
+    };
+    checkAdminStatus();
+  }, []);
+
+  // Load quest locations
+  useEffect(() => {
+    const loadQuestLocations = async () => {
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    };
+    loadQuestLocations();
+  }, []);
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -107,7 +161,10 @@ export default function MapScreen() {
         lat: location.coords.latitude,
         lng: location.coords.longitude,
       };
-      console.log("✅ [useEffect:Location] Current location obtained:", currentLocation);
+      console.log(
+        "✅ [useEffect:Location] Current location obtained:",
+        currentLocation
+      );
 
       // Setează locația curentă
       setCurrentLocation(currentLocation);
@@ -119,14 +176,16 @@ export default function MapScreen() {
         latitudeDelta: 0.01,
         longitudeDelta: 0.01,
       });
-      console.log("🗺️ [useEffect:Location] Map region updated to current location");
+      console.log(
+        "🗺️ [useEffect:Location] Map region updated to current location"
+      );
 
       // Începem să urmărim mișcarea user-ului
       subscription = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.High,
-          timeInterval: 3000,   // la ~3 secunde
-          distanceInterval: 5,  // sau dacă s-a mișcat > 5m
+          timeInterval: 3000, // la ~3 secunde
+          distanceInterval: 5, // sau dacă s-a mișcat > 5m
         },
         (loc) => {
           const newLoc: LatLng = {
@@ -164,15 +223,23 @@ export default function MapScreen() {
   useEffect(() => {
     const loadQuests = async () => {
       if (!user) {
-        console.log("⚠️ [loadQuests] No user authenticated, skipping quest loading");
+        console.log(
+          "⚠️ [loadQuests] No user authenticated, skipping quest loading"
+        );
         return; // Nu încărcăm quest-uri dacă utilizatorul nu e autentificat
       }
 
       try {
         console.log("📥 [loadQuests] Loading quests for user:", user.uid);
         const questsWithStatus = await getQuestsWithStatus(user.uid);
-        console.log("✅ [loadQuests] Quests loaded successfully, count:", questsWithStatus.length);
-        console.log("📋 [loadQuests] All quests details:", JSON.stringify(questsWithStatus, null, 2));
+        console.log(
+          "✅ [loadQuests] Quests loaded successfully, count:",
+          questsWithStatus.length
+        );
+        console.log(
+          "📋 [loadQuests] All quests details:",
+          JSON.stringify(questsWithStatus, null, 2)
+        );
 
         // Log fiecare quest individual pentru debugging
         questsWithStatus.forEach((quest, index) => {
@@ -192,7 +259,10 @@ export default function MapScreen() {
         setQuests(questsWithStatus);
       } catch (error) {
         console.error("❌ [loadQuests] Error loading quests:", error);
-        console.error("❌ [loadQuests] Error stack:", error instanceof Error ? error.stack : "No stack trace");
+        console.error(
+          "❌ [loadQuests] Error stack:",
+          error instanceof Error ? error.stack : "No stack trace"
+        );
       }
     };
 
@@ -208,12 +278,12 @@ export default function MapScreen() {
     },
     {
       featureType: "poi.business",
-      stylers: [{ visibility: "on" }],
+      stylers: [{ visibility: "off" }],
     },
     {
       featureType: "transit",
       elementType: "labels.icon",
-      stylers: [{ visibility: "on" }],
+      stylers: [{ visibility: "off" }],
     },
     {
       featureType: "transit.station",
@@ -223,7 +293,10 @@ export default function MapScreen() {
 
   const handleCameraPress = async () => {
     console.log("📷 [handleCameraPress] Camera button pressed!");
-    console.log("👤 [handleCameraPress] Current user:", user ? user.uid : "null");
+    console.log(
+      "👤 [handleCameraPress] Current user:",
+      user ? user.uid : "null"
+    );
     console.log("📍 [handleCameraPress] Current location:", currentLocation);
     console.log("🎯 [handleCameraPress] Loaded quests count:", quests.length);
 
@@ -250,7 +323,9 @@ export default function MapScreen() {
         return;
       }
 
-      console.log("✅ [handleCameraPress] User and location verified, requesting camera permission...");
+      console.log(
+        "✅ [handleCameraPress] User and location verified, requesting camera permission..."
+      );
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
       if (status !== "granted") {
@@ -263,7 +338,7 @@ export default function MapScreen() {
       }
 
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: 'images',
+        mediaTypes: "images",
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.5, // 50% quality - reduce tokeni consumați în Gemini API
@@ -289,7 +364,10 @@ export default function MapScreen() {
           );
 
           console.log("✅ submitQuestImage completed");
-          console.log("📊 Submission result:", JSON.stringify(submissionResult, null, 2));
+          console.log(
+            "📊 Submission result:",
+            JSON.stringify(submissionResult, null, 2)
+          );
 
           setIsProcessingImage(false);
 
@@ -307,22 +385,25 @@ export default function MapScreen() {
 
             setResultMessage(
               `🎉 Quest Completat!\n\n` +
-              `"${submissionResult.quest.description}"\n\n` +
-              `Încredere: ${submissionResult.result.confidence}%\n` +
-              `Puncte câștigate: ${submissionResult.pointsEarned}\n\n` +
-              `${submissionResult.result.reasoning}`
+                `"${submissionResult.quest.description}"\n\n` +
+                `Încredere: ${submissionResult.result.confidence}%\n` +
+                `Puncte câștigate: ${submissionResult.pointsEarned}\n\n` +
+                `${submissionResult.result.reasoning}`
             );
             setShowResultModal(true);
             console.log("✅ Result modal shown (success)");
           } else {
             // Nu s-a găsit potrivire
             console.log("❌ No quest match found");
-            console.log("📝 Result reasoning:", submissionResult.result?.reasoning);
+            console.log(
+              "📝 Result reasoning:",
+              submissionResult.result?.reasoning
+            );
 
             setResultMessage(
               `❌ Nu s-a găsit potrivire\n\n` +
-              `${submissionResult.result.reasoning}\n\n` +
-              `Încearcă să faci o poză unui monument sau locație de quest din apropiere!`
+                `${submissionResult.result.reasoning}\n\n` +
+                `Încearcă să faci o poză unui monument sau locație de quest din apropiere!`
             );
             setShowResultModal(true);
             console.log("✅ Result modal shown (no match)");
@@ -331,7 +412,10 @@ export default function MapScreen() {
           setIsProcessingImage(false);
           console.error("❌ Error processing image:", error);
           console.error("❌ Error details:", JSON.stringify(error, null, 2));
-          console.error("❌ Error stack:", error instanceof Error ? error.stack : "No stack trace");
+          console.error(
+            "❌ Error stack:",
+            error instanceof Error ? error.stack : "No stack trace"
+          );
 
           Alert.alert(
             "Eroare",
@@ -345,14 +429,165 @@ export default function MapScreen() {
     } catch (error) {
       setIsProcessingImage(false);
       console.error("Error launching camera:", error);
-      Alert.alert("Eroare", "Nu s-a putut deschide camera. Te rog încearcă din nou.", [
-        { text: "OK" },
-      ]);
+      Alert.alert(
+        "Eroare",
+        "Nu s-a putut deschide camera. Te rog încearcă din nou.",
+        [{ text: "OK" }]
+      );
+    }
+  };
+
+  const handleToggleEditMode = () => {
+    setIsEditMode(!isEditMode);
+    Alert.alert(
+      isEditMode ? "Edit Mode Disabled" : "Edit Mode Enabled",
+      isEditMode
+        ? "You can no longer create quest locations."
+        : "Tap anywhere on the map to create a quest location."
+    );
+  };
+
+  const handleQuestSubmit = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    try {
+      const adminEmail = await AsyncStorage.getItem("adminEmail") || "admin@walkwithme.com";
+      await createQuestLocation(questData, adminEmail);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    } catch (error) {
+      console.error("Error creating quest:", error);
+      throw error;
+    }
+  };
+
+  const handleQuestLocationMarkerPress = (quest: QuestLocation) => {
+    try {
+      console.log("Quest location marker pressed:", quest);
+
+      // If admin, show action sheet with edit/delete options
+      if (isAdmin) {
+        Alert.alert(
+          "Quest Options",
+          "What would you like to do with this quest?",
+          [
+            {
+              text: "View Details",
+              onPress: () => {
+                setSelectedQuestLocation(quest);
+                setShowQuestDetails(true);
+              },
+            },
+            {
+              text: "Edit Quest",
+              onPress: () => {
+                setQuestToEdit(quest);
+                setIsEditingQuest(true);
+                setShowQuestModal(true);
+              },
+            },
+            {
+              text: "Delete Quest",
+              style: "destructive",
+              onPress: () => handleDeleteQuest(quest.id),
+            },
+            {
+              text: "Cancel",
+              style: "cancel",
+            },
+          ]
+        );
+      } else {
+        // Normal users just see details
+        setSelectedQuestLocation(quest);
+        setShowQuestDetails(true);
+      }
+    } catch (error) {
+      console.error("Error opening quest options:", error);
+      Alert.alert("Error", "Could not open quest options. Please try again.");
+    }
+  };
+
+  const handleDeleteQuest = async (questId: string) => {
+    Alert.alert(
+      "Delete Quest",
+      "Are you sure you want to delete this quest location? This action cannot be undone.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deactivateQuestLocation(questId);
+              Alert.alert("Success", "Quest location deleted successfully!");
+
+              // Reload quest locations
+              const quests = await getActiveQuestLocations();
+              setQuestLocations(quests);
+            } catch (error) {
+              console.error("Error deleting quest:", error);
+              Alert.alert("Error", "Failed to delete quest location. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleQuestUpdate = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    if (!questToEdit) return;
+
+    try {
+      const updateData: any = {
+        title: questData.title,
+        description: questData.description,
+      };
+
+      // Only include imageUri if it's different from the existing one (new upload)
+      if (questData.imageUri !== questToEdit.imageUrl) {
+        updateData.imageUri = questData.imageUri;
+      }
+
+      await updateQuestLocation(questToEdit.id, updateData);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+
+      // Reset edit state
+      setIsEditingQuest(false);
+      setQuestToEdit(null);
+    } catch (error) {
+      console.error("Error updating quest:", error);
+      throw error;
     }
   };
 
   const handleMapPress = (event: any) => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
+
+    // If admin is in edit mode, allow selecting location for quest
+    if (isAdmin && isEditMode) {
+      setSelectedLocation({ lat: latitude, lng: longitude });
+      setShowQuestModal(true);
+      return;
+    }
 
     const loc: LatLng = { lat: latitude, lng: longitude };
     const cellId = latLngToCell(loc);
@@ -432,7 +667,7 @@ export default function MapScreen() {
         {/* Quest Markers și Radius Circles */}
         {quests.map((quest) => {
           const userInRadius = questsInRadius.has(quest.questId);
-          
+
           return (
             <React.Fragment key={quest.questId}>
               {/* Cerc pentru raza quest-ului - afișat doar când user-ul este în rază */}
@@ -444,8 +679,16 @@ export default function MapScreen() {
                   }}
                   radius={quest.questRadius}
                   strokeWidth={2}
-                  strokeColor={quest.isSolved ? "rgba(0, 200, 0, 0.5)" : "rgba(255, 165, 0, 0.5)"}
-                  fillColor={quest.isSolved ? "rgba(0, 200, 0, 0.1)" : "rgba(255, 165, 0, 0.1)"}
+                  strokeColor={
+                    quest.isSolved
+                      ? "rgba(0, 200, 0, 0.5)"
+                      : "rgba(255, 165, 0, 0.5)"
+                  }
+                  fillColor={
+                    quest.isSolved
+                      ? "rgba(0, 200, 0, 0.1)"
+                      : "rgba(255, 165, 0, 0.1)"
+                  }
                 />
               )}
 
@@ -464,25 +707,49 @@ export default function MapScreen() {
                 }}
               >
                 <View style={styles.markerContainer}>
-                  <View style={[
-                    styles.pinContainer,
-                    { backgroundColor: quest.isSolved ? '#00C853' : '#FF9800' }
-                  ]}>
+                  <View
+                    style={[
+                      styles.pinContainer,
+                      {
+                        backgroundColor: quest.isSolved ? "#00C853" : "#FF9800",
+                      },
+                    ]}
+                  >
                     {quest.isSolved ? (
                       <Ionicons name="checkmark" size={32} color="#FFFFFF" />
                     ) : (
                       <Ionicons name="help" size={32} color="#FFFFFF" />
                     )}
                   </View>
-                  <View style={[
-                    styles.pinTip,
-                    { borderTopColor: quest.isSolved ? '#00C853' : '#FF9800' }
-                  ]} />
+                  <View
+                    style={[
+                      styles.pinTip,
+                      {
+                        borderTopColor: quest.isSolved ? "#00C853" : "#FF9800",
+                      },
+                    ]}
+                  />
                 </View>
               </Marker>
             </React.Fragment>
           );
         })}
+
+        {/* Quest Location Markers - Golden Question Mark Pins */}
+        {questLocations.map((quest) => (
+          <Marker
+            key={quest.id}
+            coordinate={{
+              latitude: quest.latitude,
+              longitude: quest.longitude,
+            }}
+            onPress={() => handleQuestLocationMarkerPress(quest)}
+          >
+            <View style={styles.questMarker}>
+              <Ionicons name="help" size={28} color="#FFFFFF" />
+            </View>
+          </Marker>
+        ))}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}
@@ -522,6 +789,61 @@ export default function MapScreen() {
           <Ionicons name="camera" size={55} color="#FFFFFF" />
         )}
       </TouchableOpacity>
+
+      {/* Admin Edit Mode Button - Bottom Right */}
+      {isAdmin && (
+        <TouchableOpacity
+          style={[
+            styles.editModeButton,
+            isEditMode && styles.editModeButtonActive,
+          ]}
+          onPress={handleToggleEditMode}
+          activeOpacity={0.8}
+          accessible={true}
+          accessibilityLabel="Toggle Edit Mode"
+        >
+          <Ionicons
+            name={isEditMode ? "create" : "create-outline"}
+            size={24}
+            color={isEditMode ? "#FFFFFF" : "#3e5abcff"}
+          />
+        </TouchableOpacity>
+      )}
+
+      {/* Quest Form Modal - Create or Edit */}
+      <QuestFormModal
+        visible={showQuestModal}
+        latitude={isEditingQuest && questToEdit ? questToEdit.latitude : selectedLocation?.lat || 0}
+        longitude={isEditingQuest && questToEdit ? questToEdit.longitude : selectedLocation?.lng || 0}
+        onClose={() => {
+          setShowQuestModal(false);
+          setSelectedLocation(null);
+          setIsEditingQuest(false);
+          setQuestToEdit(null);
+        }}
+        onSubmit={isEditingQuest ? handleQuestUpdate : handleQuestSubmit}
+        editMode={isEditingQuest}
+        existingQuest={
+          questToEdit
+            ? {
+                id: questToEdit.id,
+                title: questToEdit.title,
+                description: questToEdit.description,
+                imageUrl: questToEdit.imageUrl,
+              }
+            : null
+        }
+      />
+
+      {/* Quest Details Modal - All Users */}
+      <QuestDetailsModal
+        visible={showQuestDetails}
+        quest={selectedQuestLocation}
+        onClose={() => {
+          setShowQuestDetails(false);
+          setSelectedQuestLocation(null);
+        }}
+      />
 
       {/* Quest Dialog - afișat deasupra marker-ului când quest-ul este solved */}
       {showQuestDialog && selectedQuest && (
@@ -737,5 +1059,40 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "600",
+  },
+  editModeButton: {
+    position: "absolute",
+    bottom: 50,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 10,
+  },
+  editModeButtonActive: {
+    backgroundColor: "#FFD700", // Golden color when active
+  },
+  questMarker: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFD700", // Golden color
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });
