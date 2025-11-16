@@ -36,7 +36,6 @@ export default function QuestFormModal({
   onClose,
   onSubmit,
 }: QuestFormModalProps) {
-  const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -92,11 +91,6 @@ export default function QuestFormModal({
 
   const handleSubmit = async () => {
     // Validation
-    if (!title.trim()) {
-      Alert.alert("Validation Error", "Please enter a title for the quest.");
-      return;
-    }
-
     if (!description.trim()) {
       Alert.alert("Validation Error", "Please enter a description.");
       return;
@@ -110,18 +104,20 @@ export default function QuestFormModal({
     setIsSubmitting(true);
 
     try {
+      // Auto-generate title from first 50 characters of description
+      const title = description.trim().substring(0, 50);
+
       console.log("Submitting quest:", { latitude, longitude, title, description, imageUri });
 
       await onSubmit({
         latitude,
         longitude,
-        title: title.trim(),
+        title,
         description: description.trim(),
         imageUri,
       });
 
       // Reset form
-      setTitle("");
       setDescription("");
       setImageUri(null);
       onClose();
@@ -138,7 +134,6 @@ export default function QuestFormModal({
 
   const handleClose = () => {
     if (!isSubmitting) {
-      setTitle("");
       setDescription("");
       setImageUri(null);
       onClose();
@@ -201,19 +196,6 @@ export default function QuestFormModal({
                     </TouchableOpacity>
                   </View>
                 )}
-              </View>
-
-              {/* Title Input */}
-              <View style={styles.section}>
-                <Text style={styles.label}>Quest Title *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={title}
-                  onChangeText={setTitle}
-                  placeholder="Enter quest title..."
-                  placeholderTextColor="#999999"
-                  maxLength={50}
-                />
               </View>
 
               {/* Description Input */}

@@ -1,7 +1,15 @@
+import QuestFormModal from "@/components/admin/QuestFormModal";
+import QuestDetailsModal from "@/components/quest/QuestDetailsModal";
 import type { LatLng } from "@/domain/geo/grid";
 import { latLngToCell } from "@/domain/geo/grid";
+import type { QuestLocation } from "@/models/QuestLocation";
+import {
+  createQuestLocation,
+  getActiveQuestLocations,
+} from "@/utils/firebase/quests";
 import { useTracking } from "@/utils/tracking/TrackingContext";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -14,10 +22,6 @@ import {
   View,
 } from "react-native";
 import MapView, { Circle, Marker } from "react-native-maps";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import QuestFormModal from "@/components/admin/QuestFormModal";
-import { createQuestLocation, getActiveQuestLocations } from "@/utils/firebase/quests";
-import type { QuestLocation } from "@/models/QuestLocation";
 
 export default function MapScreen() {
   // Initial coordinates for Timișoara city center
@@ -35,8 +39,17 @@ export default function MapScreen() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [showQuestModal, setShowQuestModal] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [selectedLocation, setSelectedLocation] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
+
+  // Quest details modal state (for all users)
+  const [showQuestDetails, setShowQuestDetails] = useState(false);
+  const [selectedQuest, setSelectedQuest] = useState<QuestLocation | null>(
+    null
+  );
 
   // Check if user is admin
   useEffect(() => {
@@ -220,6 +233,17 @@ export default function MapScreen() {
     }
   };
 
+  const handleQuestMarkerPress = (quest: QuestLocation) => {
+    try {
+      console.log("Quest marker pressed:", quest);
+      setSelectedQuest(quest);
+      setShowQuestDetails(true);
+    } catch (error) {
+      console.error("Error opening quest details:", error);
+      Alert.alert("Error", "Could not open quest details. Please try again.");
+    }
+  };
+
   const handleProfilePress = () => {
     try {
       router.push("/profile");
@@ -273,8 +297,7 @@ export default function MapScreen() {
               latitude: quest.latitude,
               longitude: quest.longitude,
             }}
-            title={quest.title}
-            description={quest.description}
+            onPress={() => handleQuestMarkerPress(quest)}
           >
             <View style={styles.questMarker}>
               <Ionicons name="help" size={28} color="#FFFFFF" />
@@ -319,7 +342,10 @@ export default function MapScreen() {
       {/* Admin Edit Mode Button - Bottom Right */}
       {isAdmin && (
         <TouchableOpacity
-          style={[styles.editModeButton, isEditMode && styles.editModeButtonActive]}
+          style={[
+            styles.editModeButton,
+            isEditMode && styles.editModeButtonActive,
+          ]}
           onPress={handleToggleEditMode}
           activeOpacity={0.8}
           accessible={true}
@@ -346,6 +372,16 @@ export default function MapScreen() {
           onSubmit={handleQuestSubmit}
         />
       )}
+
+      {/* Quest Details Modal - All Users */}
+      <QuestDetailsModal
+        visible={showQuestDetails}
+        quest={selectedQuest}
+        onClose={() => {
+          setShowQuestDetails(false);
+          setSelectedQuest(null);
+        }}
+      />
     </View>
   );
 }

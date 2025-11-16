@@ -9,6 +9,7 @@ import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -66,15 +67,30 @@ export default function LoginScreen() {
         password === ADMIN_PASSWORD
       ) {
         console.log("🔐 Admin login successful!");
+        console.log("Setting admin flags in AsyncStorage...");
 
         // Salvează starea de admin în AsyncStorage
         await AsyncStorage.setItem("isAdmin", "true");
         await AsyncStorage.setItem("adminEmail", ADMIN_EMAIL);
         await AsyncStorage.setItem("userEmail", email.trim());
 
+        console.log("Admin flags set successfully");
+        console.log("Navigating to admin dashboard...");
+
         // Redirect to admin dashboard
         setLoading(false);
-        router.replace("/admin/dashboard");
+
+        // Try navigation with error handling
+        try {
+          router.replace("/admin/dashboard");
+        } catch (navError) {
+          console.error("Navigation error:", navError);
+          Alert.alert(
+            "Navigation Error",
+            "Could not navigate to admin dashboard. Please restart the app."
+          );
+        }
+
         return;
       }
 

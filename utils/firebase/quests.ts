@@ -89,12 +89,16 @@ export async function getActiveQuestLocations(): Promise<QuestLocation[]> {
     const quests: QuestLocation[] = [];
 
     querySnapshot.forEach((doc) => {
+      const data = doc.data();
+      console.log("Loading quest from Firestore:", { id: doc.id, data });
+
       quests.push({
         id: doc.id,
-        ...doc.data(),
+        ...data,
       } as QuestLocation);
     });
 
+    console.log(`Loaded ${quests.length} active quest locations`);
     return quests;
   } catch (error) {
     console.error("Error fetching quest locations:", error);
