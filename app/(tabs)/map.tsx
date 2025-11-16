@@ -38,45 +38,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import MapView, { Circle, Heatmap, Marker } from "react-native-maps";
+import MapView, { Circle, Marker } from "react-native-maps";
 
 type QuestType = "event" | "image";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 export default function MapScreen() {
   // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
@@ -531,8 +495,7 @@ export default function MapScreen() {
               `🎉 Quest Completat!\n\n` +
                 `"${submissionResult.quest.description}"\n\n` +
                 `Încredere: ${submissionResult.result.confidence}%\n` +
-                `Puncte câștigate: ${submissionResult.pointsEarned}\n\n` +
-                `${submissionResult.result.reasoning}`
+                `Puncte câștigate: ${submissionResult.pointsEarned}\n`
             );
             setShowResultModal(true);
             console.log("✅ Result modal shown (success)");
@@ -949,27 +912,6 @@ export default function MapScreen() {
     }
   };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   return (
     <View style={styles.container}>
       <MapView
@@ -986,7 +928,6 @@ export default function MapScreen() {
         toolbarEnabled={false}
         onPress={handleMapPress}
         onPanDrag={() => setShowQuestDialog(false)} // Ascunde dialogul când se mișcă harta
-
         pointerEvents="auto"
       >
         {visitedCellsLocations.map((loc, index) => (

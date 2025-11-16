@@ -33,13 +33,13 @@ import * as ImageManipulator from 'expo-image-manipulator';
 const GEMINI_API_KEY = Constants.expoConfig?.extra?.geminiApiKey || '';
 
 if (!GEMINI_API_KEY) {
-  console.warn('⚠️ Gemini API Key nu este configurat! Verifică fișierul .env');
-  console.warn('⚠️ Adaugă GEMINI_API_KEY în .env file');
+  console.warn('Gemini API Key nu este configurat! Verifică fișierul .env');
+  console.warn('Adaugă GEMINI_API_KEY în .env file');
 } else {
-  console.log('✅ Gemini API Key loaded successfully (length:', GEMINI_API_KEY.length, ')');
+  console.log('Gemini API Key loaded successfully (length:', GEMINI_API_KEY.length, ')');
   // Verifică dacă API key-ul arată valid (ar trebui să înceapă cu AIza...)
   if (!GEMINI_API_KEY.startsWith('AIza')) {
-    console.warn('⚠️ API key format may be invalid. Google API keys typically start with "AIza"');
+    console.warn('API key format may be invalid. Google API keys typically start with "AIza"');
   }
 }
 
@@ -88,8 +88,7 @@ const calculateBase64SizeMB = (base64: string): number => {
  */
 const compressImage = async (imageUri: string): Promise<string> => {
   try {
-    console.log('🗜️ [compressImage] Starting image compression...');
-    console.log('📸 [compressImage] Original URI:', imageUri);
+    console.log('[compressImage] Starting image compression...');
 
     // Redimensionează imaginea la max 1024x1024 și comprimă la 70% calitate
     // Aceasta reduce DRAMATIC dimensiunea și tokenii consumați
@@ -109,14 +108,11 @@ const compressImage = async (imageUri: string): Promise<string> => {
       }
     );
 
-    console.log('✅ [compressImage] Compression complete');
-    console.log('📁 [compressImage] Compressed URI:', manipResult.uri);
-    console.log('📏 [compressImage] New dimensions:', manipResult.width, 'x', manipResult.height);
+    console.log('[compressImage] Compressed URI:', manipResult.uri);
 
     return manipResult.uri;
   } catch (error) {
-    console.error('❌ [compressImage] Error compressing image:', error);
-    console.warn('⚠️ [compressImage] Falling back to original image');
+    console.error('[compressImage] Error compressing image:', error);
     // Dacă compresia eșuează, returnează imaginea originală
     return imageUri;
   }
@@ -133,15 +129,14 @@ const waitForRateLimit = async (): Promise<void> => {
 
   if (timeSinceLastCall < MIN_DELAY_BETWEEN_CALLS_MS) {
     const waitTime = MIN_DELAY_BETWEEN_CALLS_MS - timeSinceLastCall;
-    console.log(`⏱️ [waitForRateLimit] Last request was ${(timeSinceLastCall / 1000).toFixed(1)}s ago`);
-    console.log(`⏱️ [waitForRateLimit] Waiting ${(waitTime / 1000).toFixed(1)}s to respect rate limit...`);
+    console.log(`[waitForRateLimit] Waiting ${(waitTime / 1000).toFixed(1)}s to respect rate limit...`);
     await new Promise(resolve => setTimeout(resolve, waitTime));
   } else {
-    console.log(`⏱️ [waitForRateLimit] Last request was ${(timeSinceLastCall / 1000).toFixed(1)}s ago - OK to proceed`);
+    console.log(`[waitForRateLimit] Last request was ${(timeSinceLastCall / 1000).toFixed(1)}s ago - OK to proceed`);
   }
 
   lastApiCallTime = Date.now();
-  console.log('✅ [waitForRateLimit] Rate limit check complete, proceeding with API call');
+  console.log('[waitForRateLimit] Rate limit check complete, proceeding with API call');
 };
 
 /**
@@ -152,7 +147,7 @@ const cleanExpiredCache = (): void => {
   for (const [key, value] of imageCache.entries()) {
     if (now - value.timestamp > CACHE_EXPIRY_MS) {
       imageCache.delete(key);
-      console.log(`🗑️ [cleanExpiredCache] Removed expired cache entry for: ${key.substring(0, 50)}...`);
+      console.log(`[cleanExpiredCache] Removed expired cache entry for: ${key.substring(0, 50)}...`);
     }
   }
 };
@@ -174,8 +169,7 @@ const detectImageMimeType = (base64: string): string => {
     if (base64.startsWith(signature)) {
       // Verifică dacă tipul detectat e suportat de Gemini
       if (!SUPPORTED_MIME_TYPES.includes(mimeType as any)) {
-        console.warn(`⚠️ [detectImageMimeType] Detected type ${mimeType} is NOT supported by Gemini Vision API`);
-        console.warn(`⚠️ [detectImageMimeType] Supported types: ${SUPPORTED_MIME_TYPES.join(', ')}`);
+        console.warn(`[detectImageMimeType] Detected type ${mimeType} is NOT supported by Gemini Vision API`);
         return 'image/jpeg'; // Fallback la JPEG (cel mai comun)
       }
       return mimeType;
@@ -183,8 +177,7 @@ const detectImageMimeType = (base64: string): string => {
   }
 
   // Default la JPEG dacă nu putem detecta
-  console.warn('⚠️ [detectImageMimeType] Could not detect image type, defaulting to image/jpeg');
-  console.warn('⚠️ [detectImageMimeType] First 20 chars of base64:', base64.substring(0, 20));
+  console.warn('[detectImageMimeType] Could not detect image type, defaulting to image/jpeg');
   return 'image/jpeg';
 };
 
@@ -225,8 +218,7 @@ const validateBase64Image = (base64: string): { isValid: boolean; error?: string
 
     // 8. Verifică dacă imaginea depășește dimensiunea recomandată
     if (sizeMB > MAX_IMAGE_SIZE_MB) {
-      console.warn(`⚠️ [validateBase64Image] Image size (${sizeMB.toFixed(2)}MB) exceeds recommended limit (${MAX_IMAGE_SIZE_MB}MB)`);
-      console.warn('⚠️ [validateBase64Image] Consider compressing the image before sending to Gemini API');
+      console.warn(`[validateBase64Image] Image size (${sizeMB.toFixed(2)}MB) exceeds recommended limit (${MAX_IMAGE_SIZE_MB}MB)`);
       // Nu eșuăm validarea, dar afișăm warning pentru că ar putea cauza erori API
     }
 
@@ -235,16 +227,12 @@ const validateBase64Image = (base64: string): { isValid: boolean; error?: string
     const hasValidSignature = validSignatures.some(sig => cleanBase64.startsWith(sig));
 
     if (!hasValidSignature) {
-      console.warn('⚠️ [validateBase64Image] Base64 does not start with Gemini-supported image signature');
-      console.warn('⚠️ [validateBase64Image] First 20 chars:', cleanBase64.substring(0, 20));
-      console.warn('⚠️ [validateBase64Image] Supported formats: JPEG, PNG, WEBP, HEIC, HEIF');
+      console.warn('[validateBase64Image] Base64 does not start with Gemini-supported image signature');
       // Nu eșuăm validarea, dar afișăm warning
     }
 
-    console.log('✅ [validateBase64Image] Validation passed');
-    console.log('📊 [validateBase64Image] Base64 length:', cleanBase64.length, 'chars');
-    console.log('📏 [validateBase64Image] Image size:', sizeMB.toFixed(2), 'MB');
-    console.log('🎨 [validateBase64Image] Detected MIME type:', mimeType);
+    console.log('[validateBase64Image] Validation passed');
+    console.log('[validateBase64Image] Detected MIME type:', mimeType);
 
     return { isValid: true, mimeType, sizeMB };
   } catch (error) {
@@ -262,12 +250,11 @@ const imageToBase64 = async (imageUri: string): Promise<{ data: string; mimeType
     cleanExpiredCache(); // Curăță cache-ul înainte de a verifica
     const cachedImage = imageCache.get(imageUri);
     if (cachedImage) {
-      console.log('💾 [imageToBase64] Using cached image for URI:', imageUri.substring(0, 50) + '...');
-      console.log('📏 [imageToBase64] Cached image size:', calculateBase64SizeMB(cachedImage.data).toFixed(2), 'MB');
+      console.log('[imageToBase64] Using cached image for URI:', imageUri.substring(0, 50) + '...');
       return { data: cachedImage.data, mimeType: cachedImage.mimeType };
     }
 
-    console.log('📄 [imageToBase64] Converting image to base64, URI:', imageUri);
+    console.log('[imageToBase64] Converting image to base64, URI:', imageUri);
 
     // PASUL 1: Comprimă imaginea pentru a reduce tokenii consumați
     const compressedUri = await compressImage(imageUri);
@@ -279,8 +266,6 @@ const imageToBase64 = async (imageUri: string): Promise<{ data: string; mimeType
     // Curăță base64-ul de orice spații sau caractere speciale
     base64 = base64.replace(/\s/g, '');
 
-    console.log('✅ [imageToBase64] Conversion successful, length:', base64.length);
-
     // Validează base64-ul conform standardelor Gemini
     const validation = validateBase64Image(base64);
     if (!validation.isValid) {
@@ -290,23 +275,16 @@ const imageToBase64 = async (imageUri: string): Promise<{ data: string; mimeType
     const mimeType = validation.mimeType || 'image/jpeg';
     const sizeMB = validation.sizeMB || 0;
 
-    console.log('🎨 [imageToBase64] Detected MIME type:', mimeType);
-    console.log('📏 [imageToBase64] Image size:', sizeMB.toFixed(2), 'MB');
-
     // Verifică dacă imaginea depășește limita recomandată pentru Gemini
     if (sizeMB > MAX_IMAGE_SIZE_MB) {
-      console.warn(`⚠️ [imageToBase64] Image size ${sizeMB.toFixed(2)}MB exceeds recommended ${MAX_IMAGE_SIZE_MB}MB`);
-      console.warn('⚠️ [imageToBase64] This may cause API errors or slow performance');
+      console.warn(`[imageToBase64] Image size ${sizeMB.toFixed(2)}MB exceeds recommended ${MAX_IMAGE_SIZE_MB}MB`);
     }
 
     // Salvează în cache pentru utilizare viitoare
     imageCache.set(imageUri, { data: base64, mimeType, timestamp: Date.now() });
-    console.log('💾 [imageToBase64] Image cached for future use');
 
     return { data: base64, mimeType };
   } catch (error) {
-    console.error('❌ [imageToBase64] Error converting image to base64:', error);
-    console.error('❌ [imageToBase64] URI was:', imageUri);
     throw new Error('Nu s-a putut procesa imaginea');
   }
 };
@@ -320,14 +298,12 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
     cleanExpiredCache();
     const cachedImage = imageCache.get(imageUrl);
     if (cachedImage) {
-      console.log('💾 [downloadImageToBase64] Using cached image for URL:', imageUrl.substring(0, 60) + '...');
-      console.log('📏 [downloadImageToBase64] Cached image size:', calculateBase64SizeMB(cachedImage.data).toFixed(2), 'MB');
+      console.log('[downloadImageToBase64] Using cached image for URL:', imageUrl.substring(0, 60) + '...');
       return { data: cachedImage.data, mimeType: cachedImage.mimeType };
     }
 
-    console.log('🌐 [downloadImageToBase64] Fetching image from URL:', imageUrl);
     const response = await fetch(imageUrl);
-    console.log('📡 [downloadImageToBase64] Fetch response status:', response.status);
+    console.log('[downloadImageToBase64] Fetch response status:', response.status);
 
     if (!response.ok) {
       throw new Error(`Failed to fetch image: ${response.status} ${response.statusText}`);
@@ -335,7 +311,7 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
 
     const blob = await response.blob();
     const blobSizeMB = blob.size / (1024 * 1024);
-    console.log('📦 [downloadImageToBase64] Blob received, size:', blobSizeMB.toFixed(2), 'MB, type:', blob.type);
+    console.log('[downloadImageToBase64] Blob received, size:', blobSizeMB.toFixed(2), 'MB, type:', blob.type);
 
     // Verifică că blob-ul are dimensiune validă
     if (blob.size === 0) {
@@ -344,10 +320,9 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
 
     // Verifică că este un tip de imagine valid pentru Gemini
     if (!blob.type.startsWith('image/')) {
-      console.warn('⚠️ [downloadImageToBase64] Blob type is not an image:', blob.type);
+      console.warn('[downloadImageToBase64] Blob type is not an image:', blob.type);
     } else if (!SUPPORTED_MIME_TYPES.includes(blob.type as any)) {
-      console.warn('⚠️ [downloadImageToBase64] Blob type may not be supported by Gemini:', blob.type);
-      console.warn('⚠️ [downloadImageToBase64] Supported types:', SUPPORTED_MIME_TYPES.join(', '));
+      console.warn('[downloadImageToBase64] Blob type may not be supported by Gemini:', blob.type);
     }
 
     const base64Data = await new Promise<string>((resolve, reject) => {
@@ -356,11 +331,9 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
         const base64String = reader.result as string;
         // Elimină prefixul "data:image/jpeg;base64," și curăță string-ul
         const base64Data = base64String.split(',')[1].replace(/\s/g, '');
-        console.log('✅ [downloadImageToBase64] Image converted to base64, length:', base64Data.length);
         resolve(base64Data);
       };
       reader.onerror = (error) => {
-        console.error('❌ [downloadImageToBase64] FileReader error:', error);
         reject(error);
       };
       reader.readAsDataURL(blob);
@@ -376,23 +349,17 @@ const downloadImageToBase64 = async (imageUrl: string): Promise<{ data: string; 
     const mimeType = blob.type || validation.mimeType || 'image/jpeg';
     const sizeMB = validation.sizeMB || 0;
 
-    console.log('🎨 [downloadImageToBase64] Final MIME type:', mimeType);
-    console.log('📏 [downloadImageToBase64] Image size:', sizeMB.toFixed(2), 'MB');
-
     // Verifică dacă imaginea depășește limita recomandată
     if (sizeMB > MAX_IMAGE_SIZE_MB) {
-      console.warn(`⚠️ [downloadImageToBase64] Downloaded image size ${sizeMB.toFixed(2)}MB exceeds recommended ${MAX_IMAGE_SIZE_MB}MB`);
-      console.warn('⚠️ [downloadImageToBase64] This may cause API errors or slow performance');
+      console.warn(`[downloadImageToBase64] Downloaded image size ${sizeMB.toFixed(2)}MB exceeds recommended ${MAX_IMAGE_SIZE_MB}MB`);
     }
 
     // Salvează în cache
     imageCache.set(imageUrl, { data: base64Data, mimeType, timestamp: Date.now() });
-    console.log('💾 [downloadImageToBase64] Image cached for future use');
 
     return { data: base64Data, mimeType };
   } catch (error) {
-    console.error('❌ [downloadImageToBase64] Error downloading image:', error);
-    console.error('❌ [downloadImageToBase64] URL was:', imageUrl);
+    console.error('[downloadImageToBase64] Error downloading image:', error);
     throw new Error('Nu s-a putut descărca imaginea de referință');
   }
 };
@@ -415,16 +382,14 @@ const retryWithBackoff = async <T>(
     try {
       // Așteaptă pentru rate limiting înainte de fiecare apel
       await waitForRateLimit();
-
-      console.log(`🚀 [retryWithBackoff] Attempting API call (attempt ${attempt + 1}/${maxRetries})...`);
       const result = await fn();
-      console.log(`✅ [retryWithBackoff] API call successful on attempt ${attempt + 1}`);
+      console.log(`[retryWithBackoff] API call successful on attempt ${attempt + 1}`);
       return result;
     } catch (error: any) {
       lastError = error;
       
       // Log detaliat pentru debugging
-      console.error(`❌ [retryWithBackoff] Error on attempt ${attempt + 1}/${maxRetries}`);
+      console.error(`[retryWithBackoff] Error on attempt ${attempt + 1}/${maxRetries}`);
       console.error('Error details:', {
         message: error.message,
         status: error.status,
@@ -436,24 +401,24 @@ const retryWithBackoff = async <T>(
 
       // Nu reîncearcă pentru erori de validare (400, 404)
       if (error.message?.includes('400') || error.message?.includes('404')) {
-        console.error(`❌ [retryWithBackoff] Non-retryable error (attempt ${attempt + 1}/${maxRetries}):`, error.message);
+        console.error(`[retryWithBackoff] Non-retryable error (attempt ${attempt + 1}/${maxRetries}):`, error.message);
         throw error;
       }
 
       // Pentru eroare 429, așteaptă mult mai mult (free tier are limite stricte)
       if (error.message?.includes('429')) {
-        console.error(`❌ [retryWithBackoff] Rate limit exceeded (429) on attempt ${attempt + 1}/${maxRetries}`);
+        console.error(`[retryWithBackoff] Rate limit exceeded (429) on attempt ${attempt + 1}/${maxRetries}`);
         
         // Dacă primim 429 chiar pe prima încercare, înseamnă că am depășit limita zilnică sau minutară
         if (attempt === 0) {
-          console.error('⚠️ [retryWithBackoff] 429 on FIRST attempt - you may have exceeded daily/minute quota');
-          console.error('⚠️ [retryWithBackoff] Free tier limits: 15 requests/minute, 1500 requests/day');
+          console.error('[retryWithBackoff] 429 on FIRST attempt - you may have exceeded daily/minute quota');
+          console.error('[retryWithBackoff] Free tier limits: 15 requests/minute, 1500 requests/day');
         }
         
         if (attempt < maxRetries - 1) {
           // Delay crescut dramatic: 20s, 60s
           const delay = 20000 * Math.pow(3, attempt);
-          console.warn(`⚠️ [retryWithBackoff] Waiting ${delay / 1000}s before retry due to rate limit...`);
+          console.warn(`[retryWithBackoff] Waiting ${delay / 1000}s before retry due to rate limit...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
         continue;
@@ -462,14 +427,13 @@ const retryWithBackoff = async <T>(
       // Dacă mai avem încercări, așteaptă înainte de retry
       if (attempt < maxRetries - 1) {
         const delay = baseDelay * Math.pow(2, attempt); // 10s, 20s
-        console.warn(`⚠️ [retryWithBackoff] Attempt ${attempt + 1}/${maxRetries} failed. Retrying in ${delay / 1000}s...`);
-        console.warn(`⚠️ [retryWithBackoff] Error:`, error.message);
+        console.warn(`[retryWithBackoff] Attempt ${attempt + 1}/${maxRetries} failed. Retrying in ${delay / 1000}s...`);
         await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
   }
 
-  console.error(`❌ [retryWithBackoff] All ${maxRetries} attempts failed`);
+  console.error(`[retryWithBackoff] All ${maxRetries} attempts failed`);
   throw lastError!;
 };
 
@@ -494,43 +458,26 @@ export const compareImages = async (
   questDescription: string
 ): Promise<ImageComparisonResult> => {
   try {
-    console.log('🤖 [compareImages] Starting image comparison with Gemini AI...');
-    console.log('📸 [compareImages] User image URI:', userImageUri);
-    console.log('🖼️ [compareImages] Reference image URL:', referenceImageUrl);
-    console.log('📝 [compareImages] Quest description:', questDescription);
-    console.log('⏱️ [compareImages] Current timestamp:', new Date().toISOString());
+    console.log('[compareImages] Starting image comparison with Gemini AI...');
 
     // Folosește modelul gemini-2.5-flash - cel mai nou și performant model
     // Acest model are performanțe superioare și 4M TPM (vs 1M pentru versiunile vechi)
-    console.log('🔧 [compareImages] Initializing Gemini 2.5 Flash model...');
     const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
-    // Convertește ambele imagini în base64
-    console.log('🔄 [compareImages] Converting user image to base64...');
     const userImage = await imageToBase64(userImageUri);
-    console.log('✅ [compareImages] User image converted, length:', userImage.data.length);
-    console.log('🎨 [compareImages] User image MIME type:', userImage.mimeType);
 
     // Descarcă și convertește imaginea de referință
     let referenceImage: { data: string; mimeType: string };
     if (referenceImageUrl.startsWith('http')) {
-      console.log('🌐 [compareImages] Downloading reference image from URL...');
       referenceImage = await downloadImageToBase64(referenceImageUrl);
-      console.log('✅ [compareImages] Reference image downloaded and converted, length:', referenceImage.data.length);
-      console.log('🎨 [compareImages] Reference image MIME type:', referenceImage.mimeType);
     } else {
-      console.log('📁 [compareImages] Converting local reference image to base64...');
       referenceImage = await imageToBase64(referenceImageUrl);
-      console.log('✅ [compareImages] Reference image converted, length:', referenceImage.data.length);
-      console.log('🎨 [compareImages] Reference image MIME type:', referenceImage.mimeType);
     }
 
     // Verifică dimensiunea totală a request-ului (conform limite 20MB Gemini API)
     const totalSizeMB = calculateBase64SizeMB(referenceImage.data) + calculateBase64SizeMB(userImage.data);
-    console.log('📏 [compareImages] Total request size:', totalSizeMB.toFixed(2), 'MB');
 
     if (totalSizeMB > MAX_INLINE_REQUEST_SIZE_MB) {
-      console.error(`❌ [compareImages] Total request size ${totalSizeMB.toFixed(2)}MB exceeds limit ${MAX_INLINE_REQUEST_SIZE_MB}MB`);
       throw new Error(`Imaginile sunt prea mari (${totalSizeMB.toFixed(2)}MB). Limita este ${MAX_INLINE_REQUEST_SIZE_MB}MB.`);
     }
 
@@ -540,12 +487,6 @@ Accept different angles, lighting, partial views.
 
 Respond with ONLY this JSON (no extra text):
 {"isMatch": boolean, "confidence": 0-100, "reasoning": "brief explanation"}`;
-
-    console.log('📤 [compareImages] Sending request to Gemini AI...');
-    console.log('📊 [compareImages] Request details:');
-    console.log('   - Reference image size:', calculateBase64SizeMB(referenceImage.data).toFixed(2), 'MB, type:', referenceImage.mimeType);
-    console.log('   - User image size:', calculateBase64SizeMB(userImage.data).toFixed(2), 'MB, type:', userImage.mimeType);
-    console.log('   - Total size:', totalSizeMB.toFixed(2), 'MB');
 
     // Înfășoară apelul API în retry logic cu exponential backoff
     const result = await retryWithBackoff(async () => {
@@ -568,21 +509,16 @@ Respond with ONLY this JSON (no extra text):
       ]);
     }, 2, 10000); // Max 2 retries (3 total attempts), 10s base delay
 
-    console.log('📥 [compareImages] Received response from Gemini AI');
     const response = result.response;
     const text = response.text();
-    console.log('📄 [compareImages] Response text:', text);
 
     // Extrage JSON-ul din răspuns
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      console.error('❌ [compareImages] Invalid response format - no JSON found in response');
       throw new Error('Format de răspuns invalid de la Gemini AI');
     }
 
-    console.log('🔍 [compareImages] Parsing JSON from response...');
     const comparisonData = JSON.parse(jsonMatch[0]);
-    console.log('✅ [compareImages] Parsed comparison data:', comparisonData);
 
     const finalResult = {
       isMatch: comparisonData.isMatch,
@@ -590,28 +526,21 @@ Respond with ONLY this JSON (no extra text):
       reasoning: comparisonData.reasoning,
     };
 
-    console.log('🎉 [compareImages] Image comparison complete!');
-    console.log('📊 [compareImages] Final result:', finalResult);
 
     return finalResult;
   } catch (error: any) {
-    console.error('❌ [compareImages] Error during image comparison:', error);
-    console.error('❌ [compareImages] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
-
     // Handling specific al erorilor API
     if (error.message?.includes('400')) {
-      console.error('❌ [compareImages] Bad Request (400) - invalid image data or format');
       throw new Error('Imaginea nu are un format valid pentru procesare. Te rog încearcă cu o altă imagine.');
     }
 
     if (error.message?.includes('404')) {
-      console.error('❌ [compareImages] Model not found (404) - check model name');
       throw new Error('Modelul AI nu este disponibil. Te rog încearcă mai târziu.');
     }
 
     if (error.message?.includes('429')) {
-      console.error('❌ [compareImages] Rate limit exceeded (429)');
-      console.error('📊 [compareImages] Possible causes:');
+      console.error('[compareImages] Rate limit exceeded (429)');
+      console.error('[compareImages] Possible causes:');
       console.error('   1. Exceeded 15 requests per minute (wait 1 minute)');
       console.error('   2. Exceeded 1,500 requests per day (wait until tomorrow)');
       console.error('   3. API key may be restricted or quota exceeded');
@@ -620,7 +549,6 @@ Respond with ONLY this JSON (no extra text):
     }
 
     if (error.message?.includes('500') || error.message?.includes('503')) {
-      console.error('❌ [compareImages] Server error (500/503)');
       throw new Error('Serviciul AI este temporar indisponibil. Te rog încearcă din nou.');
     }
 
