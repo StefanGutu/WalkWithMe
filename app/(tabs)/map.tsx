@@ -13,7 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -64,12 +64,22 @@ export default function MapScreen() {
   const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
   const [showQuestDialog, setShowQuestDialog] = useState(false);
 
-  // Helper function pentru a verifica dacă user-ul este în raza quest-ului
-  const isUserInQuestRadius = (questLocation: LatLng, questRadius: number): boolean => {
-    if (!currentLocation) return false;
-    const distance = haversineDistance(currentLocation, questLocation);
-    return distance <= questRadius;
-  };
+  // Memoize quest radius checks pentru a preveni flickering-ul
+  // Aceasta se recalculează doar când se schimbă currentLocation sau quests
+  const questsInRadius = useMemo(() => {
+    if (!currentLocation) return new Set<string>();
+    
+    const questsInRange = new Set<string>();
+    quests.forEach((quest) => {
+      const questLocation: LatLng = { lat: quest.latitude, lng: quest.longitude };
+      const distance = haversineDistance(currentLocation, questLocation);
+      if (distance <= quest.questRadius) {
+        questsInRange.add(quest.questId);
+      }
+    });
+    
+    return questsInRange;
+  }, [currentLocation, quests]);
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -408,8 +418,7 @@ export default function MapScreen() {
 
         {/* Quest Markers și Radius Circles */}
         {quests.map((quest) => {
-          const questLocation: LatLng = { lat: quest.latitude, lng: quest.longitude };
-          const userInRadius = isUserInQuestRadius(questLocation, quest.questRadius);
+          const userInRadius = questsInRadius.has(quest.questId);
           
           return (
             <React.Fragment key={quest.questId}>
@@ -427,12 +436,13 @@ export default function MapScreen() {
                 />
               )}
 
-              {/* Marker pentru quest - PIN mai mare și vizibil */}
+              {/* Marker pentru quest - PIN cu question mark sau checkmark */}
               <Marker
                 coordinate={{
                   latitude: quest.latitude,
                   longitude: quest.longitude,
                 }}
+                anchor={{ x: 0.5, y: 1 }} // Ancorează pin-ul la bază
                 onPress={() => {
                   if (quest.isSolved) {
                     setSelectedQuest(quest);
@@ -441,11 +451,20 @@ export default function MapScreen() {
                 }}
               >
                 <View style={styles.markerContainer}>
-                  {quest.isSolved ? (
-                    <Ionicons name="checkmark-circle" size={50} color="#00C853" />
-                  ) : (
-                    <Ionicons name="location-sharp" size={50} color="#FF9800" />
-                  )}
+                  <View style={[
+                    styles.pinContainer,
+                    { backgroundColor: quest.isSolved ? '#00C853' : '#FF9800' }
+                  ]}>
+                    {quest.isSolved ? (
+                      <Ionicons name="checkmark" size={32} color="#FFFFFF" />
+                    ) : (
+                      <Ionicons name="help" size={32} color="#FFFFFF" />
+                    )}
+                  </View>
+                  <View style={[
+                    styles.pinTip,
+                    { borderTopColor: quest.isSolved ? '#00C853' : '#FF9800' }
+                  ]} />
                 </View>
               </Marker>
             </React.Fragment>
@@ -620,6 +639,30 @@ const styles = StyleSheet.create({
   markerContainer: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  pinContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  pinTip: {
+    width: 0,
+    height: 0,
+    backgroundColor: "transparent",
+    borderStyle: "solid",
+    borderLeftWidth: 8,
+    borderRightWidth: 8,
+    borderTopWidth: 12,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    marginTop: -2,
   },
   questDialogContainer: {
     position: "absolute",
