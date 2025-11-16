@@ -13,7 +13,7 @@ export const unstable_settings = {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { user, loading } = useAuth();
+  const { user, loading, isProcessingImage } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -22,14 +22,21 @@ function RootLayoutNav() {
 
     const inAuthGroup = segments[0] === '(tabs)';
 
+    // IMPORTANT: Prevent logout redirect during image processing
+    // This fixes the issue where users are logged out after taking a photo
     if (!user && inAuthGroup) {
+      // Don't redirect to login if we're processing an image
+      if (isProcessingImage) {
+        console.log('⏸️ [RootLayoutNav] Skipping logout redirect - image processing in progress');
+        return;
+      }
       // Redirect to login if not authenticated
       router.replace('/login');
     } else if (user && !inAuthGroup) {
       // Redirect to app if authenticated
       router.replace('/(tabs)/map');
     }
-  }, [user, loading, segments]);
+  }, [user, loading, segments, isProcessingImage]);
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

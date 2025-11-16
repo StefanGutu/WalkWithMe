@@ -27,8 +27,8 @@ import {
 import MapView, { Circle, Marker } from "react-native-maps";
 
 export default function MapScreen() {
-  // Obține utilizatorul autentificat din AuthContext
-  const { user } = useAuth();
+  // Obține utilizatorul autentificat din AuthContext și funcția pentru procesarea imaginii
+  const { user, isProcessingImage, setIsProcessingImage } = useAuth();
 
   console.log("🚀 [MapScreen] Component rendered/re-rendered");
   console.log("👤 [MapScreen] Current user:", user ? { uid: user.uid, email: user.email } : "null");
@@ -53,9 +53,8 @@ export default function MapScreen() {
 
   // State pentru locația curentă
   const [currentLocation, setCurrentLocation] = useState<LatLng | null>(null);
-  
-  // State pentru procesarea imaginii
-  const [isProcessingImage, setIsProcessingImage] = useState(false);
+
+  // State pentru rezultatele procesării imaginii
   const [showResultModal, setShowResultModal] = useState(false);
   const [resultMessage, setResultMessage] = useState("");
   
