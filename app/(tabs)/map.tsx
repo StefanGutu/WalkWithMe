@@ -7,12 +7,22 @@ import {
   type TrackingState,
 } from "@/domain/tracking/tracker";
 import type { ImageQuest } from "@/models/ImageQuest";
+import type { QuestLocation } from "@/models/QuestLocation";
 import { useAuth } from "@/utils/firebase/AuthContext";
 import {
   getQuestsWithStatus,
   submitQuestImage,
 } from "@/utils/firebase/imageQuest";
+import {
+  createQuestLocation,
+  getActiveQuestLocations,
+  updateQuestLocation,
+  deactivateQuestLocation,
+} from "@/utils/firebase/quests";
+import QuestFormModal from "@/components/admin/QuestFormModal";
+import QuestDetailsModal from "@/components/quest/QuestDetailsModal";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { router } from "expo-router";
@@ -64,12 +74,27 @@ export default function MapScreen() {
   const [showResultModal, setShowResultModal] = useState(false);
   const [resultMessage, setResultMessage] = useState("");
 
-  // State pentru quest-uri
+  // State pentru quest-uri (image quests)
   const [quests, setQuests] = useState<
     Array<ImageQuest & { isSolved: boolean }>
   >([]);
   const [selectedQuest, setSelectedQuest] = useState<ImageQuest | null>(null);
   const [showQuestDialog, setShowQuestDialog] = useState(false);
+
+  // Admin state
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [showQuestModal, setShowQuestModal] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [questLocations, setQuestLocations] = useState<QuestLocation[]>([]);
+
+  // Quest details modal state (for all users)
+  const [showQuestDetails, setShowQuestDetails] = useState(false);
+  const [selectedQuestLocation, setSelectedQuestLocation] = useState<QuestLocation | null>(null);
+
+  // Edit quest state (admin only)
+  const [isEditingQuest, setIsEditingQuest] = useState(false);
+  const [questToEdit, setQuestToEdit] = useState<QuestLocation | null>(null);
 
   // Memoize quest radius checks pentru a preveni flickering-ul
   // Aceasta se recalculează doar când se schimbă currentLocation sau quests
@@ -90,6 +115,24 @@ export default function MapScreen() {
 
     return questsInRange;
   }, [currentLocation, quests]);
+
+  // Check if user is admin
+  useEffect(() => {
+    const checkAdminStatus = async () => {
+      const adminStatus = await AsyncStorage.getItem("isAdmin");
+      setIsAdmin(adminStatus === "true");
+    };
+    checkAdminStatus();
+  }, []);
+
+  // Load quest locations
+  useEffect(() => {
+    const loadQuestLocations = async () => {
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    };
+    loadQuestLocations();
+  }, []);
 
   // Get user's current location + urmărim mișcarea
   useEffect(() => {
@@ -394,6 +437,148 @@ export default function MapScreen() {
     }
   };
 
+  const handleToggleEditMode = () => {
+    setIsEditMode(!isEditMode);
+    Alert.alert(
+      isEditMode ? "Edit Mode Disabled" : "Edit Mode Enabled",
+      isEditMode
+        ? "You can no longer create quest locations."
+        : "Tap anywhere on the map to create a quest location."
+    );
+  };
+
+  const handleQuestSubmit = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    try {
+      const adminEmail = await AsyncStorage.getItem("adminEmail") || "admin@walkwithme.com";
+      await createQuestLocation(questData, adminEmail);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+    } catch (error) {
+      console.error("Error creating quest:", error);
+      throw error;
+    }
+  };
+
+  const handleQuestLocationMarkerPress = (quest: QuestLocation) => {
+    try {
+      console.log("Quest location marker pressed:", quest);
+
+      // If admin, show action sheet with edit/delete options
+      if (isAdmin) {
+        Alert.alert(
+          "Quest Options",
+          "What would you like to do with this quest?",
+          [
+            {
+              text: "View Details",
+              onPress: () => {
+                setSelectedQuestLocation(quest);
+                setShowQuestDetails(true);
+              },
+            },
+            {
+              text: "Edit Quest",
+              onPress: () => {
+                setQuestToEdit(quest);
+                setIsEditingQuest(true);
+                setShowQuestModal(true);
+              },
+            },
+            {
+              text: "Delete Quest",
+              style: "destructive",
+              onPress: () => handleDeleteQuest(quest.id),
+            },
+            {
+              text: "Cancel",
+              style: "cancel",
+            },
+          ]
+        );
+      } else {
+        // Normal users just see details
+        setSelectedQuestLocation(quest);
+        setShowQuestDetails(true);
+      }
+    } catch (error) {
+      console.error("Error opening quest options:", error);
+      Alert.alert("Error", "Could not open quest options. Please try again.");
+    }
+  };
+
+  const handleDeleteQuest = async (questId: string) => {
+    Alert.alert(
+      "Delete Quest",
+      "Are you sure you want to delete this quest location? This action cannot be undone.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deactivateQuestLocation(questId);
+              Alert.alert("Success", "Quest location deleted successfully!");
+
+              // Reload quest locations
+              const quests = await getActiveQuestLocations();
+              setQuestLocations(quests);
+            } catch (error) {
+              console.error("Error deleting quest:", error);
+              Alert.alert("Error", "Failed to delete quest location. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleQuestUpdate = async (questData: {
+    latitude: number;
+    longitude: number;
+    title: string;
+    description: string;
+    imageUri: string;
+  }) => {
+    if (!questToEdit) return;
+
+    try {
+      const updateData: any = {
+        title: questData.title,
+        description: questData.description,
+      };
+
+      // Only include imageUri if it's different from the existing one (new upload)
+      if (questData.imageUri !== questToEdit.imageUrl) {
+        updateData.imageUri = questData.imageUri;
+      }
+
+      await updateQuestLocation(questToEdit.id, updateData);
+
+      // Reload quest locations
+      const quests = await getActiveQuestLocations();
+      setQuestLocations(quests);
+
+      // Reset edit state
+      setIsEditingQuest(false);
+      setQuestToEdit(null);
+    } catch (error) {
+      console.error("Error updating quest:", error);
+      throw error;
+    }
+  };
+
   const handleMapPress = (event: any) => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
 
@@ -549,6 +734,22 @@ export default function MapScreen() {
             </React.Fragment>
           );
         })}
+
+        {/* Quest Location Markers - Golden Question Mark Pins */}
+        {questLocations.map((quest) => (
+          <Marker
+            key={quest.id}
+            coordinate={{
+              latitude: quest.latitude,
+              longitude: quest.longitude,
+            }}
+            onPress={() => handleQuestLocationMarkerPress(quest)}
+          >
+            <View style={styles.questMarker}>
+              <Ionicons name="help" size={28} color="#FFFFFF" />
+            </View>
+          </Marker>
+        ))}
       </MapView>
 
       {/* Top Left - Leaderboard Button */}
@@ -588,6 +789,61 @@ export default function MapScreen() {
           <Ionicons name="camera" size={55} color="#FFFFFF" />
         )}
       </TouchableOpacity>
+
+      {/* Admin Edit Mode Button - Bottom Right */}
+      {isAdmin && (
+        <TouchableOpacity
+          style={[
+            styles.editModeButton,
+            isEditMode && styles.editModeButtonActive,
+          ]}
+          onPress={handleToggleEditMode}
+          activeOpacity={0.8}
+          accessible={true}
+          accessibilityLabel="Toggle Edit Mode"
+        >
+          <Ionicons
+            name={isEditMode ? "create" : "create-outline"}
+            size={24}
+            color={isEditMode ? "#FFFFFF" : "#3e5abcff"}
+          />
+        </TouchableOpacity>
+      )}
+
+      {/* Quest Form Modal - Create or Edit */}
+      <QuestFormModal
+        visible={showQuestModal}
+        latitude={isEditingQuest && questToEdit ? questToEdit.latitude : selectedLocation?.lat || 0}
+        longitude={isEditingQuest && questToEdit ? questToEdit.longitude : selectedLocation?.lng || 0}
+        onClose={() => {
+          setShowQuestModal(false);
+          setSelectedLocation(null);
+          setIsEditingQuest(false);
+          setQuestToEdit(null);
+        }}
+        onSubmit={isEditingQuest ? handleQuestUpdate : handleQuestSubmit}
+        editMode={isEditingQuest}
+        existingQuest={
+          questToEdit
+            ? {
+                id: questToEdit.id,
+                title: questToEdit.title,
+                description: questToEdit.description,
+                imageUrl: questToEdit.imageUrl,
+              }
+            : null
+        }
+      />
+
+      {/* Quest Details Modal - All Users */}
+      <QuestDetailsModal
+        visible={showQuestDetails}
+        quest={selectedQuestLocation}
+        onClose={() => {
+          setShowQuestDetails(false);
+          setSelectedQuestLocation(null);
+        }}
+      />
 
       {/* Quest Dialog - afișat deasupra marker-ului când quest-ul este solved */}
       {showQuestDialog && selectedQuest && (
@@ -803,5 +1059,40 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "600",
+  },
+  editModeButton: {
+    position: "absolute",
+    bottom: 50,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 10,
+  },
+  editModeButtonActive: {
+    backgroundColor: "#FFD700", // Golden color when active
+  },
+  questMarker: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFD700", // Golden color
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });
