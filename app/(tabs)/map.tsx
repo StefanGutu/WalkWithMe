@@ -955,6 +955,13 @@ export default function MapScreen() {
                   if (quest.isSolved) {
                     setSelectedQuest(quest);
                     setShowQuestDialog(true);
+                  } else {
+                    // Show helpful message for unsolved image quests
+                    Alert.alert(
+                      "Photo Quest",
+                      `\nFolosește camera foto pentru a lua o poză cu un obiect turistic în raza de ${quest.questRadius}, sau un alt element pentru a primi puncte bonus!`,
+                      [{ text: "Am înțeles!" }]
+                    );
                   }
                 }}
               >
@@ -968,9 +975,9 @@ export default function MapScreen() {
                     ]}
                   >
                     {quest.isSolved ? (
-                      <Ionicons name="checkmark" size={32} color="#FFFFFF" />
+                      <Ionicons name="checkmark" size={28} color="#FFFFFF" />
                     ) : (
-                      <Ionicons name="help" size={32} color="#FFFFFF" />
+                      <Ionicons name="help" size={28} color="#FFFFFF" />
                     )}
                   </View>
                   <View
@@ -1040,15 +1047,24 @@ export default function MapScreen() {
                   latitude: quest.latitude,
                   longitude: quest.longitude,
                 }}
+                anchor={{ x: 0.5, y: 1 }} // Ancorează pin-ul la bază
                 onPress={() => handleImageQuestMarkerPress(quest)}
               >
-                <View
-                  style={[
-                    styles.pinContainer,
-                    { backgroundColor: "#FF9800" }, // Orange color
-                  ]}
-                >
-                  <Ionicons name="help" size={32} color="#FFFFFF" />
+                <View style={styles.markerContainer}>
+                  <View
+                    style={[
+                      styles.pinContainer,
+                      { backgroundColor: "#FF9800" }, // Orange color
+                    ]}
+                  >
+                    <Ionicons name="help" size={28} color="#FFFFFF" />
+                  </View>
+                  <View
+                    style={[
+                      styles.pinTip,
+                      { borderTopColor: "#FF9800" },
+                    ]}
+                  />
                 </View>
               </Marker>
             </React.Fragment>
